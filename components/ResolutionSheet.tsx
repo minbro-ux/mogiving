@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CreditCard, Gift, MapPin, ShieldCheck, Smartphone, Truck } from "lucide-react";
+import { ArrowLeft, Clock, Gift, Landmark, MapPin, ShieldCheck, Smartphone, Truck } from "lucide-react";
 import type { FundingVoucherInfo } from "@/lib/contributionStore";
+import type { DepositPrepareResult, DepositTicket } from "@/lib/deposit";
 import { FEE_PERCENT, voucherAmount } from "@/lib/fee";
 import { won } from "@/lib/format";
 import { VOUCHER_SEND_BUSINESS_DAYS, VOUCHER_TYPES, type VoucherType } from "@/lib/policy";
 import type { Funding, Product, Resolution, ShippingAddress } from "@/lib/types";
 import { PostcodeFields, cleanZonecode } from "./AddressSearch";
+import { TransferPanel } from "./TransferPanel";
 import { BottomSheet, Button, ProductThumb, Spinner } from "./ui";
 
-type Step = "choice" | "voucher" | "address" | "processing";
+type Step = "choice" | "voucher" | "address" | "processing" | "topup" | "topupDone";
 
 const EMPTY_ADDRESS: ShippingAddress = { name: "", phone: "", address: "", detail: "" };
 
@@ -19,8 +21,8 @@ type ActionResult<T> = ({ ok: true } & T) | { ok: false; message: string };
 /**
  * 수령인의 선물 수령 모달
  * - 100% 완성(achieved = COMPLETED_FULL): 배송지 입력 → 서버에 배송 접수 → 운영자가 원래 쇼핑몰 상품을 발주
- * - 기간 종료·미도달(under = PENDING_CHOICE): 결제는 취소되지 않고 수령 방식을 고른다
- *     A. 차액 결제하고 실물 받기 → 결제 완료 시 COMPLETED_FULL → 배송지 입력
+ * - 기간 종료·미도달(under = PENDING_CHOICE): 모인 금액은 그대로 두고 수령 방식을 고른다
+ *     A. 차액 보내고 실물 받기 → 입금 코드 발급·계좌송금 → 운영자 입금 확인 시 COMPLETED_FULL → 배송지 입력
  *     B. 모바일 상품권으로 받기 → 적립 금액에서 수수료를 뺀 원가 상당액으로 전환 신청 (CONVERTED_VOUCHER)
  */
 export function ResolutionSheet({
@@ -32,14 +34,19 @@ export function ResolutionSheet({
   onTopup,
   onRequestVoucher,
   onRequestDelivery,
+  onSubmitTopup,
+  onToast,
 }: {
   open: boolean;
   funding: Funding;
   raised: number;
   onClose: () => void;
   onResolve: (r: Resolution) => void;
-  /** 남은 차액 결제창을 연다. 결제 완료 화면은 결제창에서 돌아온 /pay/success가 보여준다 */
-  onTopup: () => Promise<{ status: "redirecting" | "canceled" } | { status: "error"; message: string }>;
+  /** 남은 차액의 입금 코드를 발급한다 */
+  onTopup: () => Promise<DepositPrepareResult>;
+  /** 차액 [송금 완료했어요] */
+  onSubmitTopup: (ticket: DepositTicket) => Promise<{ ok: true } | { ok: false; message: string }>;
+  onToast: (msg: string) => void;
   /** 모바일 상품권 전환을 서버에 신청한다 */
   onRequestVoucher: (input: { voucherType: VoucherType; name: string; phone: string }) => Promise<ActionResult<{ voucher: FundingVoucherInfo }>>;
   /** 배송 접수를 서버에 저장한다. 돌려준 address가 실제로 접수된 배송지다 */
@@ -59,6 +66,7 @@ export function ResolutionSheet({
   const [contact, setContact] = useState({ name: initialAddress.name, phone: initialAddress.phone });
   const [processingText, setProcessingText] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [ticket, setTicket] = useState<DepositTicket | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -68,23 +76,32 @@ export function ResolutionSheet({
     setError(null);
   }, [open, firstStep, initialAddress]);
 
-  // 결제창에서 브라우저 '뒤로'로 돌아오면 멈춘 화면이 복원될 수 있어 선택 화면으로 되돌린다
-  useEffect(() => {
-    const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) setStep(firstStep);
-    };
-    window.addEventListener("pageshow", onPageShow);
-    return () => window.removeEventListener("pageshow", onPageShow);
-  }, [firstStep]);
-
   const payTopup = async () => {
     setError(null);
-    setProcessingText("차액 결제창을 열고 있어요");
+    // 이미 받은 입금 코드가 있고 금액이 그대로면 다시 발급하지 않는다
+    if (ticket && ticket.amount === remaining) return setStep("topup");
+    setProcessingText("입금 코드를 만들고 있어요");
     setStep("processing");
     const r = await onTopup();
-    if (r.status === "redirecting") return;
-    if (r.status === "error") setError(r.message);
-    setStep("choice");
+    if (!r.ok) {
+      setError(r.message);
+      return setStep("choice");
+    }
+    setTicket({ orderId: r.orderId, depositCode: r.depositCode, amount: r.amount, kind: r.kind });
+    setStep("topup");
+  };
+
+  const submitTopup = async () => {
+    if (!ticket) return;
+    setError(null);
+    setProcessingText("송금 완료를 알리고 있어요");
+    setStep("processing");
+    const r = await onSubmitTopup(ticket);
+    if (!r.ok) {
+      setError(r.message);
+      return setStep("topup");
+    }
+    setStep("topupDone");
   };
 
   const submitVoucher = async () => {
@@ -117,7 +134,7 @@ export function ResolutionSheet({
   };
 
   const errorBox = error && (
-    <p role="alert" className="mt-3 rounded-xl bg-toss-red-light px-3.5 py-3 text-[14px] font-semibold text-toss-red">
+    <p role="alert" className="mt-3 rounded-xl bg-coral-soft px-3.5 py-3 text-[14px] font-semibold text-coral">
       {error}
     </p>
   );
@@ -132,6 +149,47 @@ export function ResolutionSheet({
       </BottomSheet>
     );
 
+  /* ----------------------------- A. 차액 계좌송금 ----------------------------- */
+  if (step === "topup" && ticket)
+    return (
+      <BottomSheet
+        open={open}
+        onClose={onClose}
+        eyebrow="Top-up · Bank Transfer"
+        title="남은 차액을 보내 주세요"
+        description="입금이 확인되면 선물이 100% 완성되고, 배송지를 입력할 수 있어요."
+        footer={
+          <div className="flex gap-2">
+            <Button variant="secondary" full={false} className="!w-[88px] shrink-0" onClick={() => setStep("choice")}>
+              <ArrowLeft size={18} /> 이전
+            </Button>
+            <Button onClick={submitTopup}>송금 완료했어요</Button>
+          </div>
+        }
+      >
+        {errorBox}
+        <TransferPanel amount={ticket.amount} depositCode={ticket.depositCode} onToast={onToast} />
+        <div className="pb-2" />
+      </BottomSheet>
+    );
+
+  if (step === "topupDone" && ticket)
+    return (
+      <BottomSheet open={open} onClose={onClose} hideClose footer={<Button onClick={onClose}>확인</Button>}>
+        <div className="flex flex-col items-center pb-4 pt-6 text-center">
+          <span className="flex h-16 w-16 -rotate-6 animate-pop items-center justify-center rounded-2xl bg-lime text-ink">
+            <Clock size={30} strokeWidth={2.5} />
+          </span>
+          <h2 className="mt-5 text-[21px] font-extrabold text-ink">입금을 확인하고 있어요</h2>
+          <p className="mt-2 text-[14px] leading-relaxed text-grey-600">
+            입금 코드 <b className="text-ink">{ticket.depositCode}</b>로 {won(ticket.amount)} 입금이 확인되면
+            <br />
+            선물이 100% 완성돼요. 그때 배송지를 입력해 주세요.
+          </p>
+        </div>
+      </BottomSheet>
+    );
+
   /* ----------------------- 기간 종료·미도달: 수령 방식 선택 ----------------------- */
   if (step === "choice")
     return (
@@ -141,25 +199,25 @@ export function ResolutionSheet({
         title="선물 받을 방법을 골라주세요"
         description={
           <>
-            선물 적립 금액 <b className="text-grey-900">{won(raised)}</b> · 남은 차액 <b className="text-toss-blue">{won(remaining)}</b>
+            모인 금액 <b className="text-grey-900">{won(raised)}</b> · 남은 차액 <b className="text-coral">{won(remaining)}</b>
           </>
         }
       >
         {errorBox}
         <ProductRow product={product} />
         <p className="mt-4 rounded-xl bg-grey-50 px-4 py-3 text-[13px] leading-relaxed text-grey-600">
-          친구들이 보낸 선물 교환권은 이미 구매 확정되어 기간이 끝나도 취소되지 않아요. 아래 두 가지 중 원하는 방법으로 받아요.
+          친구들이 보낸 선물은 기간이 끝나도 그대로 {funding.ownerName}님 몫으로 남아 있어요. 아래 두 가지 중 원하는 방법으로 받아요.
         </p>
 
         <ChoiceCard
-          icon={<CreditCard size={20} />}
-          title="A. 차액 결제하고 실물 받기"
+          icon={<Landmark size={20} />}
+          title="A. 차액 보내고 실물 받기"
           body={
             <>
-              남은 차액 <b className="text-grey-900">{won(remaining)}</b>을 결제하면 선물이 100% 완성되고, 배송지를 입력하면 {product.mall || "쇼핑몰"}에서 실물로 보내드려요.
+              남은 차액 <b className="text-grey-900">{won(remaining)}</b>을 계좌로 보내면 입금 확인 후 선물이 100% 완성되고, 배송지를 입력하면 {product.mall || "쇼핑몰"}에서 실물로 보내드려요.
             </>
           }
-          action={<Button onClick={payTopup}>{won(remaining)} 결제하고 실물 받기</Button>}
+          action={<Button onClick={payTopup}>{won(remaining)} 보내고 실물 받기</Button>}
         />
         <ChoiceCard
           icon={<Smartphone size={20} />}
@@ -167,10 +225,10 @@ export function ResolutionSheet({
           body={
             raised > 0 ? (
               <>
-                적립 금액 {won(raised)}에서 플랫폼 수수료({FEE_PERCENT}%)를 뺀 원가 기준 <b className="text-grey-900">{won(voucherValue)}</b>을 모바일 상품권으로 받아요.
+                모인 금액 {won(raised)}에서 수수료({FEE_PERCENT}%)를 뺀 <b className="text-grey-900">{won(voucherValue)}</b>을 모바일 상품권으로 받아요.
               </>
             ) : (
-              <>아직 적립된 금액이 없어 모바일 상품권으로 받을 수 없어요.</>
+              <>아직 모인 금액이 없어 모바일 상품권으로 받을 수 없어요.</>
             )
           }
           action={
@@ -193,7 +251,7 @@ export function ResolutionSheet({
         title="모바일 상품권으로 받기"
         description={
           <>
-            전환 금액 <b className="text-grey-900">{won(voucherValue)}</b> (적립 {won(raised)} − 수수료 {FEE_PERCENT}%)
+            전환 금액 <b className="text-grey-900">{won(voucherValue)}</b> (모인 금액 {won(raised)} − 수수료 {FEE_PERCENT}%)
           </>
         }
         footer={
@@ -214,7 +272,7 @@ export function ResolutionSheet({
             <button
               key={t}
               onClick={() => setVoucherType(t)}
-              className={`rounded-xl px-3 py-3 text-[14px] font-semibold ${voucherType === t ? "bg-toss-blue text-white" : "bg-grey-100 text-grey-700 active:bg-grey-200"}`}
+              className={`rounded-xl border px-3 py-3 text-[14px] font-bold ${voucherType === t ? "border-ink bg-lime text-ink" : "border-line bg-white text-grey-700 active:bg-grey-100"}`}
             >
               {t}
             </button>
@@ -227,7 +285,7 @@ export function ResolutionSheet({
         </div>
         <ul className="mt-4 space-y-1.5 rounded-2xl bg-grey-50 p-4 text-[13px] leading-relaxed text-grey-600">
           <li>• 신청 후 영업일 기준 {VOUCHER_SEND_BUSINESS_DAYS}일 이내 입력한 번호로 모바일 상품권을 보내드려요.</li>
-          <li>• 신청하면 차액 결제(실물 받기)로 바꿀 수 없어요.</li>
+          <li>• 신청하면 차액 송금(실물 받기)으로 바꿀 수 없어요.</li>
           <li>• 상품권은 현금으로 돌려드리지 않아요.</li>
         </ul>
         <div className="pb-2" />
@@ -253,8 +311,8 @@ export function ResolutionSheet({
       {errorBox}
       <ProductRow product={product} />
 
-      <div className="mt-4 flex items-center gap-2.5 rounded-xl bg-toss-blue-light/60 px-4 py-3 text-[13px] text-grey-700">
-        <Truck size={17} className="shrink-0 text-toss-blue" />
+      <div className="mt-4 flex items-center gap-2.5 rounded-xl bg-lime-soft px-4 py-3 text-[13px] text-grey-700">
+        <Truck size={17} className="shrink-0 text-ink" />
         {product.mall}에서 주문해 입력한 주소로 실물 배송돼요
       </div>
 
@@ -276,9 +334,9 @@ export function ResolutionSheet({
 
 function ChoiceCard({ icon, title, body, action }: { icon: React.ReactNode; title: string; body: React.ReactNode; action: React.ReactNode }) {
   return (
-    <div className="mt-3 rounded-2xl border border-grey-200 p-4">
+    <div className="mt-3 rounded-2xl border border-line bg-white p-4">
       <p className="flex items-center gap-2 text-[16px] font-bold text-grey-900">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-toss-blue-light text-toss-blue">{icon}</span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime text-ink">{icon}</span>
         {title}
       </p>
       <p className="mt-2 text-[14px] leading-relaxed text-grey-600">{body}</p>
@@ -290,7 +348,7 @@ function ChoiceCard({ icon, title, body, action }: { icon: React.ReactNode; titl
 function NoCashNote() {
   return (
     <p className="flex items-center gap-1 pb-2 pt-4 text-[12px] text-grey-500">
-      <ShieldCheck size={13} className="shrink-0" /> 적립된 선물 교환권은 현금으로 지급되지 않고 지정 선물 또는 모바일 상품권으로만 받아요
+      <ShieldCheck size={13} className="shrink-0" /> 모인 선물 금액은 현금으로 지급되지 않고 지정 선물 또는 모바일 상품권으로만 받아요
     </p>
   );
 }
@@ -312,7 +370,7 @@ function ProductRow({ product }: { product: Product }) {
 }
 
 const ADDRESS_INPUT_CLASS =
-  "h-12 w-full rounded-xl bg-grey-100 px-4 text-[15px] text-grey-900 outline-none placeholder:text-grey-400 focus:ring-2 focus:ring-toss-blue";
+  "h-12 w-full rounded-xl border border-line bg-white px-4 text-[15px] text-grey-900 outline-none placeholder:text-grey-400 focus:border-ink";
 
 function AddressInput({
   value,

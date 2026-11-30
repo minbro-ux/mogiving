@@ -51,7 +51,7 @@ function CtaButton({ children, className = "" }: { children: React.ReactNode; cl
   return (
     <Link
       href={CTA_HREF}
-      className={`flex h-14 w-full items-center justify-center gap-1 rounded-2xl bg-toss-blue text-[17px] font-bold text-white shadow-[0_8px_20px_-6px_rgba(0,100,255,0.55)] transition active:scale-[0.98] active:bg-toss-blue-dark ${className}`}
+      className={`flex h-14 w-full items-center justify-center gap-1 rounded-2xl bg-ink text-[17px] font-bold text-white shadow-[0_8px_20px_-6px_rgba(0,100,255,0.55)] transition active:scale-[0.98] active:bg-black ${className}`}
     >
       {children}
     </Link>
@@ -59,7 +59,7 @@ function CtaButton({ children, className = "" }: { children: React.ReactNode; cl
 }
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <p className="text-[14px] font-bold text-toss-blue">{children}</p>;
+  return <p className="text-[14px] font-bold text-ink">{children}</p>;
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -75,7 +75,7 @@ function PhoneMockup() {
   return (
     <div className="relative mx-auto w-[272px]">
       {/* 은은한 배경 광 */}
-      <div aria-hidden className="absolute -inset-8 rounded-full bg-toss-blue/15 blur-3xl" />
+      <div aria-hidden className="absolute -inset-8 rounded-full bg-ink/15 blur-3xl" />
 
       <div className="relative rounded-[42px] bg-grey-900 p-[9px] shadow-[0_30px_60px_-20px_rgba(25,31,40,0.45)]">
         <div className="relative overflow-hidden rounded-[34px] bg-grey-50">
@@ -88,7 +88,7 @@ function PhoneMockup() {
             {/* 상품 카드 */}
             <div className="mt-3 rounded-2xl bg-white p-3.5 shadow-sm">
               <div className="flex items-center gap-3">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-toss-blue-light to-white text-[30px]">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-lime-soft to-white text-[30px]">
                   🤖
                 </div>
                 <div className="min-w-0">
@@ -98,11 +98,11 @@ function PhoneMockup() {
               </div>
 
               <div className="mt-3.5 flex items-end justify-between">
-                <span className="text-[22px] font-extrabold text-toss-blue">{percent}%</span>
+                <span className="text-[22px] font-extrabold text-ink">{percent}%</span>
                 <span className="text-[11px] font-semibold text-grey-600">850,000원 모였어요</span>
               </div>
               <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-grey-100">
-                <div className="intro-bar h-full rounded-full bg-gradient-to-r from-[#4D94FF] to-toss-blue" style={{ width: `${percent}%` }} />
+                <div className="intro-bar h-full rounded-full bg-gradient-to-r from-[#4D94FF] to-ink" style={{ width: `${percent}%` }} />
               </div>
 
               <div className="mt-3 flex items-center gap-2">
@@ -141,7 +141,7 @@ function Bubble({ who, text, right = false }: { who: string; text: string; right
       <span className="mb-0.5 px-1 text-[9.5px] font-semibold text-grey-500">{who}</span>
       <p
         className={`max-w-[88%] rounded-2xl px-3 py-2 text-[11.5px] leading-snug ${
-          right ? "rounded-tr-md bg-toss-blue text-white" : "rounded-tl-md bg-white text-grey-800 shadow-sm"
+          right ? "rounded-tr-md bg-ink text-white" : "rounded-tl-md bg-white text-grey-800 shadow-sm"
         }`}
       >
         {text}
@@ -152,15 +152,15 @@ function Bubble({ who, text, right = false }: { who: string; text: string; right
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-toss-blue-light via-white to-white px-6 pb-16 pt-14">
+    <section className="relative overflow-hidden bg-gradient-to-b from-lime-soft via-white to-white px-6 pb-16 pt-14">
       <Reveal>
-        <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[13px] font-bold text-toss-blue shadow-sm">
+        <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[13px] font-bold text-ink shadow-sm">
           <Gift size={14} strokeWidth={2.5} /> 링크 하나로 모으는 위시리스트
         </span>
         <h1 className="mt-5 text-[30px] font-extrabold leading-[1.32] tracking-[-0.03em] text-grey-900">
           25만 원짜리 선물 4개 대신,
           <br />
-          <span className="text-toss-blue">진짜 갖고 싶던</span>
+          <span className="text-ink">진짜 갖고 싶던</span>
           <br />
           100만 원짜리 선물 1개.
         </h1>
@@ -232,7 +232,7 @@ function Compare() {
         </div>
       </Reveal>
 
-      <div className="my-4 flex justify-center text-toss-blue" aria-hidden>
+      <div className="my-4 flex justify-center text-ink" aria-hidden>
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-md">
           <ArrowDown size={20} strokeWidth={2.6} />
         </span>
@@ -240,7 +240,7 @@ function Compare() {
 
       {/* After */}
       <Reveal>
-        <div className="relative overflow-hidden rounded-3xl bg-toss-blue p-5 text-white shadow-[0_16px_40px_-12px_rgba(0,100,255,0.55)]">
+        <div className="relative overflow-hidden rounded-3xl bg-ink p-5 text-white shadow-[0_16px_40px_-12px_rgba(0,100,255,0.55)]">
           <div aria-hidden className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10" />
           <div className="relative flex items-center gap-2">
             <span className="rounded-md bg-white/20 px-2 py-0.5 text-[12px] font-bold">AFTER</span>
@@ -256,7 +256,7 @@ function Compare() {
           </div>
           <div className="relative my-3 flex flex-col items-center">
             <span aria-hidden className="h-5 w-px bg-white/50" />
-            <span className="flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[13px] font-bold text-toss-blue">
+            <span className="flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-[13px] font-bold text-ink">
               <Link2 size={14} strokeWidth={2.6} /> 4개 단톡방에 링크 하나로 통합!
             </span>
             <span aria-hidden className="h-5 w-px bg-white/50" />
@@ -265,7 +265,7 @@ function Compare() {
           <div className="relative rounded-2xl bg-white p-4 text-center text-grey-900">
             <p className="text-[13px] font-semibold text-grey-500">총 20명의 마음이 모여</p>
             <p className="mt-1 text-[21px] font-extrabold leading-snug tracking-[-0.02em]">
-              <span className="text-toss-blue">100만 원짜리</span>
+              <span className="text-ink">100만 원짜리</span>
               <br />
               진짜 갖고 싶던 선물 1개!
             </p>
@@ -284,22 +284,22 @@ function Compare() {
 const POINTS = [
   {
     icon: Link2,
-    tone: "bg-toss-blue-light text-toss-blue",
+    tone: "bg-lime-soft text-ink",
     title: "그룹 경계 없이 하나로 통합",
     body: "단톡방마다 따로 말할 필요 없이, 링크 하나만 공유하면 모든 지인의 마음이 하나로 모여요.",
   },
   {
     icon: Wallet,
-    tone: "bg-toss-green-light text-toss-green",
+    tone: "bg-lime-soft text-ink",
     title: "주는 사람은 부담 Zero",
     body: "친구는 앱 설치·회원가입 없이 1만 원, 3만 원, 5만 원 원하는 만큼만 30초 만에 보탤 수 있어요.",
     chips: ["1만 원", "3만 원", "5만 원"],
   },
   {
     icon: Gift,
-    tone: "bg-toss-orange-light text-toss-orange",
-    title: "모인 마음 그대로 선물 교환",
-    body: "모인 모바일 선물 교환권으로 평소 눈여겨보던 고가 선물을 기분 좋게 받아보세요.",
+    tone: "bg-coral-soft text-coral",
+    title: "모인 조각 그대로 실물 선물로",
+    body: "친구들이 한 조각씩 채운 마음으로 평소 눈여겨보던 고가 선물을 기분 좋게 받아보세요.",
   },
 ];
 
@@ -337,7 +337,7 @@ function Solution() {
                       {c}
                     </span>
                   ))}
-                  <span className="rounded-full bg-toss-green px-3 py-1 text-[13px] font-semibold text-white">30초</span>
+                  <span className="rounded-full bg-lime px-3 py-1 text-[13px] font-bold text-ink">30초</span>
                 </div>
               )}
             </div>
@@ -355,7 +355,7 @@ function Solution() {
 const STEPS = [
   { icon: Sparkles, title: "진짜 갖고 싶은 선물 등록하고", sub: "내 전용 링크 만들기" },
   { icon: Share2, title: "여러 단톡방, 인스타 스토리,", sub: "모바일 청첩장에 링크 공유하기" },
-  { icon: MessageCircleHeart, title: "각기 다른 지인들의 축하 메시지와", sub: "모인 선물 교환권 받기" },
+  { icon: MessageCircleHeart, title: "각기 다른 지인들의 축하 메시지와", sub: "모인 조각으로 선물 받기" },
 ];
 
 function HowTo() {
@@ -367,15 +367,15 @@ function HowTo() {
       </Reveal>
 
       <ol className="relative mt-8">
-        <span aria-hidden className="absolute bottom-8 left-[21px] top-8 w-0.5 bg-toss-blue/20" />
+        <span aria-hidden className="absolute bottom-8 left-[21px] top-8 w-0.5 bg-ink/20" />
         {STEPS.map((s, i) => (
           <li key={s.title} className="relative pb-5 last:pb-0">
             <Reveal delay={i * 110} className="flex gap-4">
-              <span className="z-[1] flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-toss-blue text-white shadow-[0_6px_14px_-4px_rgba(0,100,255,0.6)]">
+              <span className="z-[1] flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-white shadow-[0_6px_14px_-4px_rgba(0,100,255,0.6)]">
                 <s.icon size={20} strokeWidth={2.4} />
               </span>
               <div className="flex-1 rounded-2xl bg-white px-4 py-3.5 shadow-sm">
-                <p className="text-[12.5px] font-bold text-toss-blue">STEP {i + 1}</p>
+                <p className="text-[12.5px] font-bold text-ink">STEP {i + 1}</p>
                 <p className="mt-0.5 text-[15.5px] font-semibold leading-snug text-grey-800">
                   {s.title}
                   <br />
@@ -406,7 +406,7 @@ function Stories() {
         </SectionTitle>
         <div className="mt-5 flex flex-wrap gap-2">
           {TAGS.map((t) => (
-            <span key={t} className="rounded-full bg-toss-blue-light px-3.5 py-1.5 text-[14px] font-semibold text-toss-blue">
+            <span key={t} className="rounded-full bg-lime-soft px-3.5 py-1.5 text-[14px] font-semibold text-ink">
               {t}
             </span>
           ))}
@@ -418,7 +418,7 @@ function Stories() {
           <Reveal key={s.title} delay={i * 90} className="w-[84%] max-w-[340px] shrink-0 snap-center">
             <article className="flex h-full flex-col rounded-3xl border border-grey-200 bg-white p-5 shadow-[0_6px_20px_-12px_rgba(25,31,40,0.25)]">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-semibold text-toss-blue">{s.tag}</span>
+                <span className="text-[13px] font-semibold text-ink">{s.tag}</span>
                 {s.isExample && <span className="rounded-md bg-grey-100 px-1.5 py-0.5 text-[11px] font-semibold text-grey-500">예시</span>}
               </div>
               <div className="mt-3 text-[36px]">{s.emoji}</div>
@@ -450,7 +450,7 @@ function Faq() {
           <Reveal key={f.q} delay={i * 70}>
             <details className="group rounded-2xl bg-white px-5 shadow-sm [&_summary::-webkit-details-marker]:hidden">
               <summary className="flex cursor-pointer list-none items-center gap-3 py-[18px]">
-                <span className="text-[15px] font-extrabold text-toss-blue">Q{i + 1}.</span>
+                <span className="text-[15px] font-extrabold text-ink">Q{i + 1}.</span>
                 <span className="flex-1 text-[15.5px] font-semibold leading-snug text-grey-900">{f.q}</span>
                 <ChevronDown size={20} className="shrink-0 text-grey-400 transition-transform duration-200 group-open:rotate-180" />
               </summary>
@@ -485,7 +485,7 @@ function Closing() {
           <br />
           흩어지던 마음을 하나로 모아
           <br />
-          <span className="text-toss-blue">진짜 원하는 선물</span>을 받아보세요.
+          <span className="text-ink">진짜 원하는 선물</span>을 받아보세요.
         </h2>
         <CtaButton className="mt-8">무료로 위시리스트 열기</CtaButton>
       </Reveal>

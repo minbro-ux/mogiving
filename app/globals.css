@@ -4,8 +4,8 @@
 
 html,
 body {
-  background: #f2f4f6;
-  color: #191f28;
+  background: #f8f9fa;
+  color: #111111;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   word-break: keep-all;
@@ -21,6 +21,25 @@ body {
 
 .pb-safe {
   padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+
+/* 굵은 영문·숫자 라벨 (WISHLIST · PIECE · D-DAY) */
+.eyebrow {
+  font-family: Archivo, "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* 롤링페이퍼 엽서 줄무늬 */
+.postcard-lines {
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, rgba(17, 17, 17, 0.06) 27px, rgba(17, 17, 17, 0.06) 28px);
+}
+
+/* 티켓 절취선 구멍 */
+.ticket-notch {
+  -webkit-mask: radial-gradient(circle 7px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 7px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 7px at 0 50%, transparent 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 7px at 100% 50%, transparent 98%, #000) right / 51% 100% no-repeat;
 }
 
 /* 공통 푸터 하단 여백 (아이폰 홈 인디케이터 영역 포함) */

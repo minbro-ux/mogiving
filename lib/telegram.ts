@@ -66,7 +66,7 @@ export function giftCompletedMessage(a: {
   return [
     "[🎉 선물 100% 완성 / 실물 발주 요망]",
     `상품명: ${a.productName}${a.option ? ` (옵션: ${a.option})` : ""}`,
-    `총 결제액: ${won(a.total)}${a.topupAmount ? ` (수령인 차액 결제 ${won(a.topupAmount)} 포함)` : ""}`,
+    `총 모인 금액: ${won(a.total)}${a.topupAmount ? ` (수령인 차액 송금 ${won(a.topupAmount)} 포함)` : ""}`,
     ...shippingLines(a.shipping),
     `원본 상품 링크: ${a.productUrl || "없음"}`,
     `선물 페이지: ${giftUrl(a.shareId)}`,
@@ -77,7 +77,7 @@ export function deliveryRequestedMessage(a: { shareId: string; productName: stri
   return [
     "[📦 배송지 접수 / 실물 발주 요망]",
     `상품명: ${a.productName}${a.option ? ` (옵션: ${a.option})` : ""}`,
-    `총 결제액: ${won(a.total)}`,
+    `총 모인 금액: ${won(a.total)}`,
     ...shippingLines(a.shipping),
     `원본 상품 링크: ${a.productUrl || "없음"}`,
     `선물 페이지: ${giftUrl(a.shareId)}`,
@@ -104,6 +104,27 @@ export function giftCreatedMessage(a: { shareId: string; ownerName: string; prod
     `총 목표 금액: ${won(a.goal)}`,
     `마감: ${until} (KST)`,
     ...(a.productUrl ? [`원본 상품 링크: ${a.productUrl}`] : []),
+    `선물 페이지: ${giftUrl(a.shareId)}`,
+  ].join("\n");
+}
+
+const adminUrl = () => {
+  try {
+    return new URL("/admin", linkOrigin()).toString();
+  } catch {
+    return "/admin";
+  }
+};
+
+/** 💸 보낸 사람이 [송금 완료했어요]를 누름 → 통장 입금 내역에서 입금 코드로 찾아 확인 */
+export function depositSubmittedMessage(a: { shareId: string; depositCode: string; title: string; productName: string; nickname: string; amount: number; kind: "gift" | "topup" }) {
+  return [
+    a.kind === "topup" ? "[💸 차액 송금 완료 / 입금 확인 요망]" : "[💸 송금 완료 / 입금 확인 요망]",
+    `입금 코드(받는 분 통장 표시): ${a.depositCode}`,
+    `선물: ${a.title} · ${a.productName}`,
+    `보낸 사람: ${a.nickname}`,
+    `금액: ${won(a.amount)}`,
+    `입금 확인: ${adminUrl()}`,
     `선물 페이지: ${giftUrl(a.shareId)}`,
   ].join("\n");
 }

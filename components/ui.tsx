@@ -8,17 +8,20 @@ import type { Product } from "@/lib/types";
 /* ---------------------------------- Button --------------------------------- */
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "weak" | "danger";
+  variant?: "primary" | "secondary" | "weak" | "danger" | "outline";
   size?: "lg" | "md" | "sm";
   full?: boolean;
   loading?: boolean;
 };
 
 const VARIANT = {
-  primary: "bg-toss-blue text-white active:bg-toss-blue-dark disabled:bg-toss-blue/30",
-  secondary: "bg-grey-100 text-grey-700 active:bg-grey-200 disabled:text-grey-400",
-  weak: "bg-toss-blue-light text-toss-blue active:bg-[#D6E6FF] disabled:opacity-40",
-  danger: "bg-toss-red text-white active:brightness-95 disabled:opacity-40",
+  // 핵심 CTA: 딥 블랙 + 흰 글자
+  primary: "bg-ink text-white active:bg-black disabled:bg-grey-300 disabled:text-white",
+  secondary: "bg-grey-100 text-ink active:bg-grey-200 disabled:text-grey-400",
+  // 시그니처 라임 (글자는 항상 ink)
+  weak: "bg-lime text-ink active:brightness-95 disabled:opacity-40",
+  danger: "bg-coral text-white active:brightness-95 disabled:opacity-40",
+  outline: "border border-ink bg-white text-ink active:bg-grey-100 disabled:border-grey-300 disabled:text-grey-400",
 };
 const SIZE = {
   lg: "h-14 rounded-2xl text-[17px]",
@@ -31,15 +34,15 @@ export function Button({ variant = "primary", size = "lg", full = true, loading,
     <button
       {...rest}
       disabled={disabled || loading}
-      className={`${VARIANT[variant]} ${SIZE[size]} ${full ? "w-full" : ""} inline-flex items-center justify-center gap-1.5 font-semibold transition active:scale-[0.98] disabled:active:scale-100 ${className}`}
+      className={`${VARIANT[variant]} ${SIZE[size]} ${full ? "w-full" : ""} inline-flex items-center justify-center gap-1.5 font-bold tracking-[-0.01em] transition active:scale-[0.98] disabled:active:scale-100 ${className}`}
     >
-      {loading ? <Spinner className={variant === "primary" ? "border-white/40 border-t-white" : ""} /> : children}
+      {loading ? <Spinner className={variant === "primary" ? "border-white/30 border-t-white" : ""} /> : children}
     </button>
   );
 }
 
 export function Spinner({ className = "" }: { className?: string }) {
-  return <span className={`inline-block h-5 w-5 animate-spin rounded-full border-[2.5px] border-grey-200 border-t-toss-blue ${className}`} />;
+  return <span className={`inline-block h-5 w-5 animate-spin rounded-full border-[2.5px] border-grey-200 border-t-ink ${className}`} />;
 }
 
 /* ------------------------------ Fixed bottom CTA ----------------------------- */
@@ -47,8 +50,8 @@ export function Spinner({ className = "" }: { className?: string }) {
 export function BottomCTA({ children }: { children: React.ReactNode }) {
   return (
     <div data-bottom-cta className="pointer-events-none fixed bottom-0 left-1/2 z-30 w-full max-w-[430px] -translate-x-1/2">
-      <div className="h-6 bg-gradient-to-t from-white to-transparent" />
-      <div className="pointer-events-auto bg-white px-5 pb-safe">{children}</div>
+      <div className="h-6 bg-gradient-to-t from-canvas to-transparent" />
+      <div className="pointer-events-auto bg-canvas px-5 pb-safe">{children}</div>
     </div>
   );
 }
@@ -60,6 +63,7 @@ export function BottomSheet({
   onClose,
   title,
   description,
+  eyebrow,
   children,
   footer,
   hideClose,
@@ -68,6 +72,8 @@ export function BottomSheet({
   onClose: () => void;
   title?: React.ReactNode;
   description?: React.ReactNode;
+  /** 제목 위 굵은 영문 라벨 (예: SEND GIFT) */
+  eyebrow?: string;
   children?: React.ReactNode;
   footer?: React.ReactNode;
   hideClose?: boolean;
@@ -84,8 +90,8 @@ export function BottomSheet({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 animate-fade-in bg-black/50" onClick={onClose} />
-      <div className="absolute bottom-0 left-1/2 flex max-h-[90dvh] w-full max-w-[430px] -translate-x-1/2 flex-col">
+      <div className="absolute inset-0 animate-fade-in bg-black/55" onClick={onClose} />
+      <div className="absolute bottom-0 left-1/2 flex max-h-[92dvh] w-full max-w-[430px] -translate-x-1/2 flex-col">
         <div className="flex animate-sheet-up flex-col overflow-hidden rounded-t-[28px] bg-white">
           <div className="flex justify-center pb-1 pt-3">
             <span className="h-1 w-10 rounded-full bg-grey-200" />
@@ -93,8 +99,9 @@ export function BottomSheet({
           {(title || !hideClose) && (
             <div className="flex items-start justify-between gap-3 px-6 pb-2 pt-3">
               <div>
-                {title && <h2 className="text-[20px] font-bold leading-snug text-grey-900">{title}</h2>}
-                {description && <p className="mt-1.5 text-[15px] leading-relaxed text-grey-600">{description}</p>}
+                {eyebrow && <p className="eyebrow mb-1.5 text-[11px] text-grey-500">{eyebrow}</p>}
+                {title && <h2 className="text-[21px] font-extrabold leading-snug tracking-[-0.02em] text-ink">{title}</h2>}
+                {description && <p className="mt-1.5 text-[14px] leading-relaxed text-grey-600">{description}</p>}
               </div>
               {!hideClose && (
                 <button onClick={onClose} className="-mr-1 rounded-full p-1 text-grey-400 active:bg-grey-100" aria-label="닫기">
@@ -104,7 +111,7 @@ export function BottomSheet({
             </div>
           )}
           <div className="overflow-y-auto px-6 pb-4">{children}</div>
-          {footer && <div className="px-5 pb-safe pt-2">{footer}</div>}
+          {footer && <div className="border-t border-line px-5 pb-safe pt-3">{footer}</div>}
         </div>
       </div>
     </div>
@@ -113,29 +120,54 @@ export function BottomSheet({
 
 /* -------------------------------- Progress bar ------------------------------- */
 
-export function ProgressBar({ value, tone = "blue" }: { value: number; tone?: "blue" | "green" | "orange" }) {
-  const color = { blue: "bg-toss-blue", green: "bg-toss-green", orange: "bg-toss-orange" }[tone];
+/** 라임 진행 막대. dark: 검정 카드 위 */
+export function ProgressBar({ value, dark = false }: { value: number; dark?: boolean }) {
   return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-grey-100">
-      <div className={`h-full rounded-full ${color} transition-[width] duration-700 ease-out`} style={{ width: `${Math.min(100, value)}%` }} />
+    <div className={`h-2.5 w-full overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-grey-100"}`}>
+      <div className="h-full rounded-full bg-lime transition-[width] duration-700 ease-out" style={{ width: `${Math.max(value > 0 ? 3 : 0, Math.min(100, value))}%` }} />
     </div>
   );
 }
 
 /* --------------------------------- Piece grid -------------------------------- */
 
-/** 목표 금액을 N조각으로 나눈 격자: 모인 조각 / 지금 고른 조각 / 남은 조각 */
-export function PieceGrid({ total, filled, selected = 0 }: { total: number; filled: number; selected?: number }) {
+/**
+ * 선물 총액을 N조각으로 나눈 스탬프 티켓 격자.
+ * 채워진 조각은 라임 스탬프가 찍히고, 지금 고른 조각은 점선 티켓, 남은 조각은 번호가 적힌 빈 티켓
+ */
+export function PieceGrid({ total, filled, selected = 0, dark = false }: { total: number; filled: number; selected?: number; dark?: boolean }) {
+  const cols = total <= 12 ? 6 : total <= 32 ? 8 : 10;
+  const hole = dark ? "bg-ink" : "bg-white";
   return (
-    <div className="grid grid-cols-10 gap-1">
-      {Array.from({ length: total }, (_, i) => (
-        <span
-          key={i}
-          className={`aspect-square rounded-[4px] transition-colors duration-300 ${
-            i < filled ? "bg-toss-blue" : i < filled + selected ? "bg-toss-blue/35 ring-1 ring-inset ring-toss-blue" : "bg-grey-200/70"
-          }`}
-        />
-      ))}
+    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} role="img" aria-label={`${total}조각 중 ${filled}조각 채워짐`}>
+      {Array.from({ length: total }, (_, i) => {
+        const state = i < filled ? "filled" : i < filled + selected ? "selected" : "empty";
+        return (
+          <span
+            key={i}
+            className={`relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[7px] transition-colors duration-300 ${
+              state === "filled"
+                ? "bg-lime text-ink"
+                : state === "selected"
+                  ? "border-[1.5px] border-dashed border-ink bg-lime/40 text-ink"
+                  : dark
+                    ? "border border-dashed border-white/25 text-white/35"
+                    : "border border-dashed border-grey-300 bg-white text-grey-300"
+            }`}
+          >
+            {state === "filled" ? (
+              <span className="animate-stamp font-display text-[13px] font-black leading-none" style={{ animationDelay: `${Math.min(i, 30) * 18}ms` }}>
+                ✦
+              </span>
+            ) : (
+              <span className="font-display text-[9px] font-extrabold leading-none">{String(i + 1).padStart(2, "0")}</span>
+            )}
+            {/* 티켓 펀치 구멍 */}
+            <span className={`absolute -left-[3px] top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${hole}`} aria-hidden />
+            <span className={`absolute -right-[3px] top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${hole}`} aria-hidden />
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -209,28 +241,35 @@ export function MallThumb({ mall, compact = false }: { mall?: string; compact?: 
 
 /* ---------------------------------- Badge ---------------------------------- */
 
-export function Badge({ tone = "blue", children }: { tone?: "blue" | "grey" | "red" | "green" | "orange"; children: React.ReactNode }) {
+export type BadgeTone = "lime" | "ink" | "grey" | "coral" | "outline";
+
+export function Badge({ tone = "grey", children, className = "" }: { tone?: BadgeTone; children: React.ReactNode; className?: string }) {
   const T = {
-    blue: "bg-toss-blue-light text-toss-blue",
-    grey: "bg-grey-100 text-grey-600",
-    red: "bg-toss-red-light text-toss-red",
-    green: "bg-toss-green-light text-toss-green",
-    orange: "bg-toss-orange-light text-toss-orange",
+    lime: "bg-lime text-ink",
+    ink: "bg-ink text-white",
+    grey: "bg-grey-100 text-grey-700",
+    coral: "bg-coral text-white",
+    outline: "border border-ink/80 text-ink",
   }[tone];
-  return <span className={`inline-flex items-center gap-1 rounded-md px-2 py-[3px] text-[12px] font-semibold ${T}`}>{children}</span>;
+  return <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-[3px] text-[12px] font-bold ${T} ${className}`}>{children}</span>;
+}
+
+/** 굵은 영문 라벨 (WISHLIST · PIECE · D-DAY 등) */
+export function Eyebrow({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <p className={`eyebrow text-[11px] text-grey-500 ${className}`}>{children}</p>;
 }
 
 /* -------------------------------- Segmented -------------------------------- */
 
 export function Segmented<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode }[] }) {
   return (
-    <div className="flex rounded-xl bg-grey-100 p-1">
+    <div className="flex rounded-2xl border border-line bg-white p-1">
       {options.map((o) => (
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
-          className={`flex flex-1 items-center justify-center gap-1 rounded-[10px] py-2 text-[14px] font-semibold transition ${
-            value === o.value ? "bg-white text-grey-900 shadow-[0_1px_3px_rgba(0,0,0,0.08)]" : "text-grey-500"
+          className={`flex flex-1 items-center justify-center gap-1 rounded-xl py-2.5 text-[14px] font-bold transition ${
+            value === o.value ? "bg-ink text-white" : "text-grey-500"
           }`}
         >
           {o.label}
@@ -248,7 +287,7 @@ export function Switch({ checked, onChange }: { checked: boolean; onChange: (v: 
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors ${checked ? "bg-toss-blue" : "bg-grey-300"}`}
+      className={`relative h-[30px] w-[50px] shrink-0 rounded-full transition-colors ${checked ? "bg-ink" : "bg-grey-300"}`}
     >
       <span className={`absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-all ${checked ? "left-[23px]" : "left-[3px]"}`} />
     </button>
@@ -276,7 +315,7 @@ export function OptionRow({
     <button
       onClick={onClick}
       className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition active:scale-[0.99] ${
-        selected ? "border-toss-blue bg-toss-blue-light/50" : "border-grey-200 bg-white active:bg-grey-50"
+        selected ? "border-ink bg-lime/25" : "border-line bg-white active:bg-grey-50"
       }`}
     >
       {icon && <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-grey-100">{icon}</div>}
@@ -294,7 +333,8 @@ export function OptionRow({
 export function Toast({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div className="fixed bottom-40 left-1/2 z-[60] w-[calc(100%-40px)] -translate-x-1/2 max-w-[390px] animate-toast-in rounded-2xl bg-grey-800/95 px-5 py-3.5 text-center text-[15px] font-medium text-white shadow-lg">
+    <div role="status"
+      className="fixed bottom-40 left-1/2 z-[60] w-[calc(100%-40px)] max-w-[390px] -translate-x-1/2 animate-toast-in rounded-2xl bg-ink px-5 py-3.5 text-center text-[15px] font-semibold text-white shadow-[0_10px_30px_rgba(0,0,0,0.25)]">
       {message}
     </div>
   );

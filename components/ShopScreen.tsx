@@ -1,133 +1,118 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ChevronLeft, ChevronRight, Gift, Link2, PackageCheck, Search, Sparkles } from "lucide-react";
-import { CATEGORIES, PRODUCTS, createFunding } from "@/lib/mock";
+import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, Link2, PencilLine } from "lucide-react";
+import { CURATED_CATEGORIES, CURATED_ITEMS, CURATED_TAGS, type CuratedCategory } from "@/data/curatedItems";
+import { createFunding } from "@/lib/mock";
 import { firstAvailableOption } from "@/lib/options";
 import { type ParsedLink, linkKey, parseLinkInput } from "@/lib/crawl";
-import { won } from "@/lib/format";
+import { goalWithFee } from "@/lib/fee";
+import { shortWon, won } from "@/lib/format";
+import { pieceInfo } from "@/lib/pieces";
+import { FUNDING_PERIOD_DAYS } from "@/lib/policy";
+import { type FundingPurpose, purposePreset } from "@/lib/purpose";
 import type { Funding, Product } from "@/lib/types";
-import { EMPTY_SHIPPING, FeeSummary, OptionField, OwnerNameField, PeriodPicker, PurposeFields, optionReady, SafetyNote, ShippingFields, purposeDraft, purposeText, shippingStatus, toShipping } from "./FundingForm";
+import { FeeSummary, FormField, OptionField, inputClass, optionReady } from "./FundingForm";
 import { LinkImportSheet } from "./LinkImportSheet";
-import { Badge, BottomSheet, Button, ProductThumb } from "./ui";
+import { BottomSheet, Button, Eyebrow, ProductThumb } from "./ui";
 import { WishRequestSheet } from "./WishRequestSheet";
 
+/**
+ * 메인 = 원클릭 큐레이션 카탈로그.
+ * 상품 고르기 → 이름·날짜 입력 → 위시리스트 링크 즉시 생성(링크 복사 모달). 원하는 상품이 없으면 [직접 입력하기]로 상품 링크를 넣는다
+ */
 export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Funding) => void; onBack?: () => void; onToast: (msg: string) => void }) {
-  const [category, setCategory] = useState("전체");
-  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<CuratedCategory>("전체");
   const [picked, setPicked] = useState<Product | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
   const [importUrl, setImportUrl] = useState<ParsedLink | null>(null);
   const [wishOpen, setWishOpen] = useState(false);
 
-  const list = useMemo(
-    () =>
-      PRODUCTS.filter((p) => category === "전체" || p.category === category).filter(
-        (p) => !query || `${p.brand} ${p.name}`.toLowerCase().includes(query.toLowerCase()),
-      ),
-    [category, query],
-  );
+  const list = useMemo(() => CURATED_ITEMS.filter((p) => category === "전체" || p.category === category), [category]);
 
   return (
-    <div className="min-h-dvh bg-white pb-10">
+    <div className="min-h-dvh bg-canvas pb-12">
       {/* 상단 내비게이션 */}
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-1 bg-white/95 px-2 backdrop-blur">
-        {onBack ? (
-          <button onClick={onBack} className="rounded-full p-2 text-grey-800 active:bg-grey-100" aria-label="뒤로">
-            <ChevronLeft size={26} />
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-line bg-canvas/90 px-3 backdrop-blur">
+        {onBack && (
+          <button onClick={onBack} className="-ml-1 rounded-full p-2 text-ink active:bg-grey-100" aria-label="뒤로">
+            <ChevronLeft size={24} />
           </button>
-        ) : (
-          <span className="w-3" />
         )}
-        <h1 className="text-[18px] font-bold text-grey-900">모기빙</h1>
-        <Badge tone="blue">공동 선물</Badge>
+        <h1 className="font-display text-[20px] font-black tracking-[-0.04em] text-ink">mogiving</h1>
+        <span className="ml-1 rounded-full bg-lime px-2 py-[2px] font-display text-[10px] font-extrabold tracking-[0.08em] text-ink">WISHLIST</span>
       </header>
 
-      {/* 1. 상품 링크로 위시리스트 만들기 */}
-      <LinkImportSection
-        onImport={setImportUrl}
-      />
-
-      {/* 역발상 진입: 축하받을 친구에게 위시리스트 요청 */}
-      <section className="px-5 pt-3">
-        <button
-          onClick={() => setWishOpen(true)}
-          className="flex w-full items-center gap-3.5 rounded-[24px] border border-grey-200 p-4 text-left transition active:scale-[0.99] active:bg-grey-50"
-        >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#FFF0F3] text-[24px]">💌</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[16px] font-bold text-grey-900">축하받을 친구에게 위시리스트 요청하기</span>
-            <span className="mt-0.5 block text-[13px] leading-snug text-grey-500">
-              이사, 결혼, 생일 축하 선물 고민 끝! 친구에게 원하는 선물 링크를 요청해보세요
-            </span>
-          </span>
-          <ChevronRight size={20} className="shrink-0 text-grey-400" />
-        </button>
-      </section>
-
-      {/* 진행 방식 안내 */}
-      <section className="px-5 pt-4">
-        <ol className="grid grid-cols-3 gap-2 text-center">
-          {[
-            { icon: <Link2 size={18} />, t: "선물 등록" },
-            { icon: <Gift size={18} />, t: "친구들과 함께 선물하기" },
-            { icon: <PackageCheck size={18} />, t: "100% 완성 시 실물 배송" },
-          ].map((s, i) => (
-            <li key={s.t} className="rounded-2xl bg-grey-50 px-2 py-3">
-              <div className="mx-auto mb-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-white text-toss-blue">{s.icon}</div>
-              <p className="text-[12px] font-semibold text-grey-700">
-                {i + 1}. {s.t}
-              </p>
+      {/* 히어로 */}
+      <section className="px-5 pb-2 pt-7">
+        <Eyebrow>Gift Together · Piece by Piece</Eyebrow>
+        <h2 className="mt-2 text-[30px] font-extrabold leading-[1.18] tracking-[-0.04em] text-ink">
+          갖고 싶은 거,
+          <br />
+          친구들이 <span className="relative inline-block"><span className="relative z-10">한 조각씩</span><span className="absolute inset-x-[-2px] bottom-[3px] z-0 h-[11px] bg-lime" aria-hidden /></span>.
+        </h2>
+        <p className="mt-3 text-[15px] leading-relaxed text-grey-600">고르고, 이름이랑 날짜만 쓰면 끝. 10초면 내 위시리스트 링크가 나와요.</p>
+        <ol className="mt-5 grid grid-cols-3 gap-2">
+          {["PICK", "NAME & DATE", "SHARE"].map((t, i) => (
+            <li key={t} className="rounded-2xl border border-line bg-white px-3 py-3">
+              <p className="font-display text-[20px] font-black leading-none text-ink">0{i + 1}</p>
+              <p className="mt-1.5 font-display text-[10px] font-extrabold tracking-[0.08em] text-grey-500">{t}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <div className="mt-7 h-3 bg-grey-50" />
-
-      {/* 2. 운영자 추천 큐레이션 */}
-      <section className="pt-7">
-        <div className="px-5">
-          <p className="flex items-center gap-1 text-[13px] font-semibold text-toss-blue">
-            <Sparkles size={14} /> 모기빙 MD 큐레이션
-          </p>
-          <h2 className="mt-1 text-[20px] font-bold text-grey-900">선물하기 좋은 상품</h2>
-          <label className="mt-3 flex h-11 items-center gap-2 rounded-xl bg-grey-100 px-3.5">
-            <Search size={18} className="text-grey-500" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="추천 상품 검색"
-              className="flex-1 bg-transparent text-[15px] text-grey-900 outline-none placeholder:text-grey-400"
-            />
-          </label>
-        </div>
-        <div className="no-scrollbar sticky top-14 z-10 flex gap-2 overflow-x-auto bg-white px-5 py-3">
-          {CATEGORIES.map((c) => (
+      {/* 카테고리 */}
+      <div className="no-scrollbar sticky top-14 z-10 mt-5 flex gap-2 overflow-x-auto bg-canvas/95 px-5 py-3 backdrop-blur">
+        {CURATED_CATEGORIES.map((c) => {
+          const on = category === c;
+          return (
             <button
               key={c}
               onClick={() => setCategory(c)}
-              className={`shrink-0 rounded-full px-4 py-2 text-[14px] font-semibold transition ${
-                category === c ? "bg-grey-900 text-white" : "bg-grey-100 text-grey-600"
-              }`}
+              aria-pressed={on}
+              className={`shrink-0 rounded-full border px-4 py-2 text-[14px] font-bold transition ${on ? "border-ink bg-lime text-ink" : "border-line bg-white text-grey-600"}`}
             >
               {c}
             </button>
-          ))}
+          );
+        })}
+      </div>
+
+      {/* 큐레이션 15선 */}
+      <section className="px-5 pt-2">
+        <div className="mb-3 flex items-baseline justify-between">
+          <p className="text-[17px] font-extrabold tracking-[-0.02em] text-ink">요즘 갖고 싶은 15선</p>
+          <span className="font-display text-[12px] font-extrabold text-grey-400">{String(list.length).padStart(2, "0")} ITEMS</span>
         </div>
-        <div className="px-5 pt-2">
-          {list.length === 0 ? (
-            <p className="py-16 text-center text-[15px] text-grey-500">검색 결과가 없어요</p>
-          ) : (
-            <div className="grid grid-cols-2 gap-x-3 gap-y-6">
-              {list.map((p) => (
-                <ProductCard key={p.id} product={p} onClick={() => setPicked(p)} />
-              ))}
-            </div>
-          )}
+        <div className="grid grid-cols-2 gap-x-3 gap-y-3">
+          {list.map((p) => (
+            <ProductCard key={p.id} product={p} onClick={() => setPicked(p)} />
+          ))}
         </div>
       </section>
 
-      <CuratedSheet
+      {/* 원하는 상품이 없을 때: 직접 입력 */}
+      <section className="px-5 pt-8">
+        <button
+          onClick={() => setManualOpen(true)}
+          className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-grey-400 bg-white px-4 py-4 text-left transition active:scale-[0.99]"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-grey-100 text-ink">
+            <PencilLine size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold text-ink">찾는 선물이 없나요? 직접 입력하기</span>
+            <span className="mt-0.5 block text-[13px] text-grey-500">쿠팡·무신사·29CM 등 상품 링크로 만들어요</span>
+          </span>
+          <ChevronRight size={20} className="shrink-0 text-grey-400" />
+        </button>
+        <button onClick={() => setWishOpen(true)} className="mx-auto mt-4 flex items-center gap-1 text-[13px] font-semibold text-grey-500 underline-offset-2 active:underline">
+          💌 축하받을 친구에게 위시리스트 요청하기
+        </button>
+      </section>
+
+      <QuickCreateSheet
         // 상품을 바꿔 열면 이전 상품에서 고른 옵션 등이 남지 않게 새로 만든다
         key={picked?.id ?? "none"}
         product={picked}
@@ -137,6 +122,11 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
           onCreate(f);
         }}
       />
+      <BottomSheet open={manualOpen && !importUrl} onClose={() => setManualOpen(false)} eyebrow="Custom Wish" title="상품 링크로 직접 만들기" description="쿠팡, 스마트스토어, 29CM, 카카오 선물하기 등 상품 링크나 공유 글을 붙여넣으세요.">
+        <div className="mb-4 mt-2 rounded-2xl border border-line bg-canvas p-4 pt-0.5">
+          <LinkInputForm onImport={setImportUrl} />
+        </div>
+      </BottomSheet>
       <WishRequestSheet open={wishOpen} onClose={() => setWishOpen(false)} onCopied={onToast} />
       <LinkImportSheet
         // 새 링크마다 입력값을 새로 시작한다
@@ -145,6 +135,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
         onClose={() => setImportUrl(null)}
         onCreate={(f) => {
           setImportUrl(null);
+          setManualOpen(false);
           onCreate(f);
         }}
       />
@@ -152,25 +143,9 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
   );
 }
 
-/* -------------------------- 링크 입력 섹션 (상단) -------------------------- */
+/* -------------------------- 링크 입력 (직접 입력 · 2탄) -------------------------- */
 
 type OnImport = (l: ParsedLink) => void;
-
-function LinkImportSection({ onImport }: { onImport: OnImport }) {
-  return (
-    <section className="px-5 pt-2">
-      <div className="rounded-[24px] bg-toss-blue-light p-5">
-        <p className="text-[20px] font-bold leading-snug text-grey-900">
-          상품 링크(URL)로
-          <br />
-          위시리스트 만들기
-        </p>
-        <p className="mt-1.5 text-[14px] text-grey-600">쿠팡, 스마트스토어, 29CM, 카카오 선물하기 등 상품 링크를 붙여넣으세요</p>
-        <LinkInputForm onImport={onImport} />
-      </div>
-    </section>
-  );
-}
 
 /** 타이핑 도중 "https://cou" 같은 미완성 주소로 넘어가지 않도록, 도메인(.com 등)과 경로까지 들어간 주소만 붙여넣기 즉시 연다 */
 function looksComplete(url: string) {
@@ -220,7 +195,7 @@ function LinkInputForm({ onImport }: { onImport: OnImport }) {
     <>
       <div
         className={`mt-4 flex items-start gap-2 rounded-2xl bg-white py-1.5 pl-3.5 pr-1.5 ring-2 transition ${
-          error ? "ring-toss-red" : "ring-transparent focus-within:ring-toss-blue"
+          error ? "ring-coral" : "ring-transparent focus-within:ring-ink"
         }`}
       >
         <Link2 size={18} className="mt-[11px] shrink-0 text-grey-400" />
@@ -253,7 +228,7 @@ function LinkInputForm({ onImport }: { onImport: OnImport }) {
         </Button>
       </div>
       {error && (
-        <p className="mt-2 flex items-center gap-1 text-[13px] text-toss-red">
+        <p className="mt-2 flex items-center gap-1 text-[13px] text-coral">
           <AlertCircle size={14} /> {error}
         </p>
       )}
@@ -287,8 +262,8 @@ export function NextWishSheet({
   if (link) return <LinkImportSheet key={linkKey(link)} link={link} round={round} initialOwnerName={ownerName} onClose={onClose} onCreate={onCreate} />;
 
   return (
-    <BottomSheet open onClose={onClose} title={`다음 선물 위시 만들기 · ${round}탄`} description="갖고 싶은 다음 선물의 상품 링크를 붙여넣으세요.">
-      <div className="mb-4 mt-1 rounded-[20px] bg-toss-blue-light p-4 pt-0.5">
+    <BottomSheet open onClose={onClose} eyebrow={`Next Wish · Vol.${round}`} title={`다음 위시리스트 만들기 · ${round}탄`} description="갖고 싶은 다음 선물의 상품 링크를 붙여넣으세요.">
+      <div className="mb-4 mt-1 rounded-2xl border border-line bg-canvas p-4 pt-0.5">
         <LinkInputForm
           onImport={setLink}
         />
@@ -297,60 +272,153 @@ export function NextWishSheet({
   );
 }
 
-/* ------------------------- 추천 상품 카드 & 바텀시트 ------------------------- */
+/* ------------------------- 큐레이션 카드 & 원클릭 생성 시트 ------------------------- */
+
+/** "1만 원 × 29조각" (선물 총액 = 가격 + 수수료 5% 기준) */
+function pieceLabel(p: Product) {
+  const { unit, total } = pieceInfo(goalWithFee(p.price), 0, p.pieceUnit);
+  return { unit, total };
+}
 
 function ProductCard({ product: p, onClick }: { product: Product; onClick: () => void }) {
+  const tag = CURATED_TAGS[p.id];
+  const { unit, total } = pieceLabel(p);
   return (
-    <button onClick={onClick} className="text-left transition active:scale-[0.98]">
+    <button onClick={onClick} className="overflow-hidden rounded-2xl border border-line bg-white text-left transition active:scale-[0.98]">
       <div className="relative">
-        <ProductThumb product={p} size="lg" />
-        <span className="absolute left-2 top-2 rounded-md bg-white/90 px-1.5 py-0.5 text-[11px] font-semibold text-grey-600">{p.mall}</span>
+        <ProductThumb product={p} size="lg" className="!rounded-none !text-[64px]" />
+        {tag && <span className="absolute left-2.5 top-2.5 -rotate-3 rounded-md bg-lime px-1.5 py-[2px] font-display text-[10px] font-black tracking-[0.06em] text-ink">{tag}</span>}
+        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-ink px-2 py-[3px] font-display text-[10px] font-extrabold tracking-[0.04em] text-white">
+          {total} PIECES
+        </span>
       </div>
-      <p className="mt-2.5 text-[13px] font-medium text-grey-500">{p.brand}</p>
-      <p className="mt-0.5 line-clamp-2 text-[14px] leading-snug text-grey-800">{p.name}</p>
-      <p className="mt-1 text-[16px] font-bold text-grey-900">{won(p.price)}</p>
+      <div className="px-3 pb-3.5 pt-2.5">
+        <p className="truncate font-display text-[10px] font-extrabold uppercase tracking-[0.1em] text-grey-500">{p.brand}</p>
+        <p className="mt-1 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-snug text-ink">{p.name}</p>
+        <p className="mt-1.5 font-display text-[17px] font-black tracking-[-0.02em] text-ink">{won(p.price)}</p>
+        <p className="mt-0.5 text-[11px] font-medium text-grey-500">
+          1조각 {shortWon(unit)} × {total}
+        </p>
+      </div>
     </button>
   );
 }
 
-function CuratedSheet({ product: p, onClose, onCreate }: { product: Product | null; onClose: () => void; onCreate: (f: Funding) => void }) {
+const DAY = 86_400_000;
+/** 선물 기간 최대 일수 (서버는 개설 시각 + 15일까지만 저장한다) */
+const MAX_DAYS = Math.max(...FUNDING_PERIOD_DAYS);
+
+/** yyyy-mm-dd (로컬 날짜) */
+const ymd = (t: number) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+/** 고른 날짜의 끝(23:59:59, 로컬)을 마감 시각으로 */
+const endOfDay = (v: string) => {
+  const [y, m, d] = v.split("-").map(Number);
+  return new Date(y, m - 1, d, 23, 59, 59).getTime();
+};
+
+const OCCASIONS: { id: FundingPurpose; label: string; title: string }[] = [
+  { id: "birthday", label: "🎂 생일", title: "생일 위시리스트" },
+  { id: "graduation", label: "🎓 졸업·합격", title: "새 출발 위시리스트" },
+  { id: "anniversary", label: "💐 기념일", title: "기념일 위시리스트" },
+  { id: "general", label: "✨ 그냥 갖고 싶어", title: "위시리스트" },
+];
+
+function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product | null; onClose: () => void; onCreate: (f: Funding) => void }) {
   const [ownerName, setOwnerName] = useState("");
-  const [days, setDays] = useState(7);
+  const [occasion, setOccasion] = useState<FundingPurpose>("birthday");
+  const [date, setDate] = useState(() => ymd(Date.now() + 7 * DAY));
   // 품절이 아닌 첫 번째 옵션을 미리 골라 둔다 (상품이 바뀌면 key로 시트를 새로 만든다)
   const [option, setOption] = useState(() => firstAvailableOption(p?.options));
-  const [shipping, setShipping] = useState(EMPTY_SHIPPING);
-  const [purpose, setPurpose] = useState(() => purposeDraft());
+  // 날짜 범위는 화면이 뜬 뒤 기기 시계로 정한다 (서버 렌더와 어긋나지 않게)
+  const [range, setRange] = useState<{ min: string; max: string } | null>(null);
+  useEffect(() => setRange({ min: ymd(Date.now() + DAY), max: ymd(Date.now() + MAX_DAYS * DAY) }), []);
+
   if (!p) return null;
+  const { unit, total } = pieceLabel(p);
+  const name = ownerName.trim();
+  const validDate = !!range && date >= range.min && date <= range.max;
+  const ready = !!name && validDate && optionReady(option, p.options);
+  const o = OCCASIONS.find((x) => x.id === occasion) ?? OCCASIONS[0];
+
+  const create = () => {
+    if (!ready) return;
+    onCreate(
+      createFunding(p, {
+        ownerName: name,
+        purpose: occasion,
+        title: `${name}의 ${o.title}`,
+        message: purposePreset(occasion).message,
+        deadline: endOfDay(date),
+        option,
+      }),
+    );
+  };
+
   return (
     <BottomSheet
       open
       onClose={onClose}
       footer={
-        <Button
-          disabled={!ownerName.trim() || !optionReady(option, p.options) || shippingStatus(shipping) === "partial"}
-          onClick={() => onCreate(createFunding(p, { ...purposeText(purpose), ownerName, days, option, shipping: toShipping(shipping) }))}
-        >
-          <Gift size={20} /> 이 추천 상품으로 공동 선물 만들기
+        <Button disabled={!ready} onClick={create}>
+          내 위시리스트 링크 만들기 <ArrowRight size={19} />
         </Button>
       }
     >
-      <ProductThumb product={p} size="lg" className="!aspect-[4/3] !rounded-[24px] !text-[80px]" />
-      <div className="mt-4 flex items-center gap-1.5">
-        <Badge tone="blue">
-          <Sparkles size={12} /> MD 추천
-        </Badge>
-        <Badge tone="grey">{p.mall}</Badge>
+      <div className="relative mt-1 overflow-hidden rounded-2xl border border-line">
+        <ProductThumb product={p} size="lg" className="!aspect-[16/10] !rounded-none !text-[84px]" />
+        <span className="absolute left-3 top-3 rounded-full bg-ink px-2.5 py-1 font-display text-[10px] font-extrabold tracking-[0.1em] text-white">WISHLIST PICK</span>
       </div>
-      <p className="mt-2.5 text-[14px] font-medium text-grey-500">{p.brand}</p>
-      <p className="mt-0.5 text-[20px] font-bold leading-snug text-grey-900">{p.name}</p>
-      <p className="mt-2 text-[22px] font-bold text-grey-900">{won(p.price)}</p>
+      <p className="mt-4 font-display text-[11px] font-extrabold uppercase tracking-[0.12em] text-grey-500">{p.brand}</p>
+      <p className="mt-1 text-[20px] font-extrabold leading-snug tracking-[-0.02em] text-ink">{p.name}</p>
+      <div className="mt-3 flex items-center justify-between rounded-2xl bg-ink px-4 py-3 text-white">
+        <div>
+          <p className="font-display text-[10px] font-extrabold tracking-[0.12em] text-white/60">PRICE</p>
+          <p className="font-display text-[20px] font-black">{won(p.price)}</p>
+        </div>
+        <div className="text-right">
+          <p className="font-display text-[10px] font-extrabold tracking-[0.12em] text-white/60">PIECE</p>
+          <p className="font-display text-[20px] font-black">
+            <span className="text-lime">{shortWon(unit)}</span> × {total}
+          </p>
+        </div>
+      </div>
       <FeeSummary basePrice={p.price} />
-      <PurposeFields value={purpose} onChange={setPurpose} />
-      <OwnerNameField value={ownerName} onChange={setOwnerName} />
+
+      <FormField label="받는 사람 이름 (닉네임)" hint={<span className="text-[12px] font-bold text-coral">필수</span>}>
+        <input value={ownerName} maxLength={20} onChange={(e) => setOwnerName(e.target.value)} placeholder="예) 예진" className={inputClass} autoFocus />
+        <p className="mt-1.5 text-[12px] text-grey-500">친구들이 받는 링크와 위시리스트에 이 이름이 보여요</p>
+      </FormField>
+
+      <FormField label="어떤 날인가요?">
+        <div className="flex flex-wrap gap-2">
+          {OCCASIONS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              aria-pressed={occasion === x.id}
+              onClick={() => setOccasion(x.id)}
+              className={`h-9 rounded-full border px-3.5 text-[14px] font-bold transition ${occasion === x.id ? "border-ink bg-lime text-ink" : "border-line bg-white text-grey-600"}`}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </FormField>
+
+      <FormField label={occasion === "birthday" ? "생일 (선물 마감일)" : "목표일 (선물 마감일)"} hint={<span className="text-[12px] text-grey-400">최대 {MAX_DAYS}일 뒤까지</span>}>
+        <input type="date" value={date} min={range?.min} max={range?.max} onChange={(e) => setDate(e.target.value)} className={`${inputClass} font-semibold`} />
+        {range && !validDate && <p className="mt-1.5 text-[13px] text-coral">내일부터 {MAX_DAYS}일 뒤까지 고를 수 있어요</p>}
+      </FormField>
+
       {!!p.options?.length && <OptionField value={option} onChange={setOption} options={p.options} />}
-      <PeriodPicker value={days} onChange={setDays} />
-      <ShippingFields value={shipping} onChange={setShipping} />
-      <SafetyNote />
+
+      <p className="mb-2 mt-5 flex items-start gap-1.5 rounded-xl bg-canvas px-3.5 py-3 text-[12px] leading-relaxed text-grey-600">
+        <Link2 size={13} className="mt-[2px] shrink-0" />
+        만들면 바로 링크 복사 창이 열려요. 배송지는 선물이 다 모인 뒤에 입력하면 돼요.
+      </p>
     </BottomSheet>
   );
 }

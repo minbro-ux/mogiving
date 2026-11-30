@@ -25,6 +25,8 @@ export type Product = {
   imageUrl?: string;
   /** 운영자 추천 큐레이션 상품 여부 */
   curated?: boolean;
+  /** 1조각 단가 (큐레이션 상품은 1만·2만 원으로 고정). 없으면 선물 총액에 맞춰 자동으로 정한다 */
+  pieceUnit?: number;
 };
 
 export type Participant = {
@@ -49,7 +51,7 @@ export type ShippingAddress = {
 };
 
 /**
- * achieved: 목표 금액 100% 완성 (친구들의 선물 교환권으로 완성)
+ * achieved: 목표 금액 100% 완성 (친구들의 송금으로 완성)
  * topup:    기간 종료 후 남은 차액을 수령인이 직접 결제해 완성
  */
 export type GiftReason = "achieved" | "topup";
@@ -60,7 +62,7 @@ export type FundingGift = {
   product: Product;
   reason: GiftReason;
   address: ShippingAddress;
-  /** 친구들이 선물 교환권으로 적립해 준 금액 */
+  /** 친구들이 보내 모인 금액 */
   collected: number;
   /** 수령인이 차액으로 직접 결제한 금액 */
   extraPaid?: number;

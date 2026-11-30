@@ -9,7 +9,7 @@ import { DEFAULT_PURPOSE, FUNDING_PURPOSES, type FundingPurpose, MESSAGE_MAX, TI
 import { toOptionItems } from "@/lib/options";
 import type { ProductOption, ShippingAddress } from "@/lib/types";
 import { PostcodeFields, cleanZonecode } from "./AddressSearch";
-import { GiftVoucherNotice } from "./GiftNotice";
+import { GiftNotice } from "./GiftNotice";
 
 /* ------------------------- 공동 선물 만들기 시트 공통 폼 요소 ------------------------- */
 
@@ -21,10 +21,10 @@ export function SafetyNote() {
         <PackageCheck size={16} className="shrink-0 text-grey-500" /> 선물이 100% 완성되면 쇼핑몰에서 실물로 배송돼요
       </p>
       <p className="flex items-center gap-2">
-        <BadgeCheck size={16} className="shrink-0 text-grey-500" /> 기간 내 미완성이어도 그 이유로 결제가 취소되지 않고, 차액 결제 또는 모바일 상품권으로 받아요
+        <BadgeCheck size={16} className="shrink-0 text-grey-500" /> 기간 안에 다 못 모여도 차액을 보태 실물로 받거나 모바일 상품권으로 받아요
       </p>
     </div>
-    <GiftVoucherNotice className="mb-2 mt-3" />
+    <GiftNotice className="mb-2 mt-3" />
     </>
   );
 }
@@ -37,7 +37,7 @@ export function PeriodPicker({ value, onChange }: { value: number; onChange: (d:
           <button
             key={d}
             onClick={() => onChange(d)}
-            className={`h-11 rounded-xl text-[15px] font-semibold transition ${value === d ? "bg-toss-blue text-white" : "bg-grey-100 text-grey-600"}`}
+            className={`h-11 rounded-xl text-[15px] font-semibold transition ${value === d ? "bg-lime text-ink ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`}
           >
             {d}일
           </button>
@@ -60,12 +60,12 @@ export function FormField({ label, hint, children }: { label: string; hint?: Rea
 }
 
 export const inputClass =
-  "h-12 w-full rounded-xl bg-grey-100 px-4 text-[16px] text-grey-900 outline-none placeholder:text-grey-400 focus:ring-2 focus:ring-toss-blue";
+  "h-12 w-full rounded-xl bg-grey-100 px-4 text-[16px] text-grey-900 outline-none placeholder:text-grey-400 focus:ring-2 focus:ring-ink";
 
 /** 천 단위 콤마가 붙는 금액 입력 */
 export function PriceInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
-    <div className="flex h-12 items-center rounded-xl bg-grey-100 px-4 focus-within:ring-2 focus-within:ring-toss-blue">
+    <div className="flex h-12 items-center rounded-xl bg-grey-100 px-4 focus-within:ring-2 focus-within:ring-ink">
       <input
         inputMode="numeric"
         value={value ? value.toLocaleString("ko-KR") : ""}
@@ -81,7 +81,7 @@ export function PriceInput({ value, onChange }: { value: number; onChange: (v: n
 /** 직접 입력한 선물 금액이 실제 판매가와 달라 생기는 배송 문제를 미리 안내한다 */
 export function PriceAccuracyNotice() {
   return (
-    <p className="mt-1.5 flex items-start gap-1 text-[12px] leading-relaxed text-toss-orange">
+    <p className="mt-1.5 flex items-start gap-1 text-[12px] leading-relaxed text-coral">
       <AlertTriangle size={13} className="mt-[2px] shrink-0" />
       입력하신 금액이 실제 링크의 판매가와 다를 경우 선물 완성 후 배송이 제한될 수 있으니 정확한 판매가를 입력해주세요.
     </p>
@@ -92,7 +92,7 @@ export function PriceAccuracyNotice() {
 export function FeeSummary({ basePrice }: { basePrice: number }) {
   if (basePrice <= 0) return null;
   return (
-    <div className="mt-3 rounded-2xl bg-toss-blue-light/60 p-4 text-[14px]">
+    <div className="mt-3 rounded-2xl bg-lime-soft p-4 text-[14px]">
       <dl className="space-y-2">
         <div className="flex justify-between text-grey-600">
           <dt>선물 금액</dt>
@@ -104,10 +104,10 @@ export function FeeSummary({ basePrice }: { basePrice: number }) {
         </div>
         <div className="flex items-baseline justify-between border-t border-grey-200 pt-2">
           <dt className="font-bold text-grey-900">선물 총액</dt>
-          <dd className="text-[18px] font-bold text-toss-blue">{won(goalWithFee(basePrice))}</dd>
+          <dd className="text-[18px] font-bold text-ink">{won(goalWithFee(basePrice))}</dd>
         </div>
       </dl>
-      <p className="mt-2.5 text-[12px] leading-relaxed text-grey-600">선물 결제 시 부족함이 없도록 결제 및 운영 수수료 {FEE_PERCENT}%가 포함된 금액으로 공동 선물이 만들어집니다.</p>
+      <p className="mt-2.5 text-[12px] leading-relaxed text-grey-600">안전한 선물 전달을 위한 운영 수수료 {FEE_PERCENT}%가 포함된 금액으로 위시리스트가 만들어져요.</p>
       <p className="mt-1 text-[12px] text-grey-500">선물 총액은 100원 단위로 올림돼요.</p>
     </div>
   );
@@ -145,7 +145,7 @@ export function PurposeFields({ value, round = 1, onChange }: { value: PurposeDr
                 type="button"
                 aria-pressed={on}
                 onClick={() => onChange(purposeDraft(p.id, round))}
-                className={`h-9 rounded-full px-3.5 text-[14px] font-semibold transition ${on ? "bg-toss-blue text-white" : "bg-grey-100 text-grey-600"}`}
+                className={`h-9 rounded-full px-3.5 text-[14px] font-semibold transition ${on ? "bg-lime text-ink ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`}
               >
                 {p.label}
               </button>
@@ -169,7 +169,7 @@ export function PurposeFields({ value, round = 1, onChange }: { value: PurposeDr
           maxLength={MESSAGE_MAX}
           onChange={(e) => onChange({ ...value, message: e.target.value })}
           placeholder={purposePreset(value.purpose).message}
-          className="w-full resize-none rounded-xl bg-grey-100 px-4 py-3 text-[16px] text-grey-900 outline-none placeholder:text-grey-400 focus:ring-2 focus:ring-toss-blue"
+          className="w-full resize-none rounded-xl bg-grey-100 px-4 py-3 text-[16px] text-grey-900 outline-none placeholder:text-grey-400 focus:ring-2 focus:ring-ink"
         />
       </FormField>
     </>
@@ -181,7 +181,7 @@ export function PurposeFields({ value, round = 1, onChange }: { value: PurposeDr
 /** 공동 선물 주인공 이름 (필수). 친구 화면과 공유 제목·미리보기에 그대로 나간다 */
 export function OwnerNameField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <FormField label="내 이름" hint={<span className="text-[12px] text-toss-blue">필수</span>}>
+    <FormField label="내 이름" hint={<span className="text-[12px] text-ink">필수</span>}>
       <input value={value} maxLength={20} onChange={(e) => onChange(e.target.value)} placeholder="친구들이 알아볼 수 있는 이름" className={inputClass} />
       <p className="mt-1.5 text-[12px] text-grey-500">공유 링크와 선물 화면에 이 이름으로 표시돼요</p>
     </FormField>
@@ -214,9 +214,9 @@ export function OptionField({ value, onChange, options, allowCustom = false }: {
         {input}
       </FormField>
     );
-  const chip = (on: boolean) => `min-h-9 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition ${on ? "bg-toss-blue text-white" : "bg-grey-100 text-grey-600"}`;
+  const chip = (on: boolean) => `min-h-9 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition ${on ? "bg-lime text-ink ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`;
   return (
-    <FormField label="옵션 선택" hint={<span className="text-[12px] text-toss-blue">필수</span>}>
+    <FormField label="옵션 선택" hint={<span className="text-[12px] text-ink">필수</span>}>
       <div className="flex flex-wrap gap-2">
         {items.map((o) =>
           o.soldOut ? (
@@ -262,7 +262,7 @@ export function OptionField({ value, onChange, options, allowCustom = false }: {
         )}
       </div>
       {custom && <div className="mt-2">{input}</div>}
-      {!items.some((o) => !o.soldOut) && <p className="mt-2 text-[13px] text-toss-red">모든 옵션이 품절이라 지금은 공동 선물을 만들 수 없어요{allowCustom ? ". 다른 옵션은 직접 입력해 주세요" : ""}</p>}
+      {!items.some((o) => !o.soldOut) && <p className="mt-2 text-[13px] text-coral">모든 옵션이 품절이라 지금은 공동 선물을 만들 수 없어요{allowCustom ? ". 다른 옵션은 직접 입력해 주세요" : ""}</p>}
     </FormField>
   );
 }
@@ -294,7 +294,7 @@ export function OptionSuggestField({ value, onChange, options }: { value: string
                   type="button"
                   aria-pressed={value.trim() === o.label}
                   onClick={() => onChange(o.label)}
-                  className={`min-h-9 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition ${value.trim() === o.label ? "bg-toss-blue text-white" : "bg-grey-100 text-grey-600"}`}
+                  className={`min-h-9 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition ${value.trim() === o.label ? "bg-lime text-ink ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`}
                 >
                   {o.label}
                 </button>
@@ -303,7 +303,7 @@ export function OptionSuggestField({ value, onChange, options }: { value: string
           </div>
         </div>
       )}
-      {soldOutPicked && <p className="mt-2 text-[13px] text-toss-red">품절된 옵션이에요. 다른 옵션을 골라 주세요</p>}
+      {soldOutPicked && <p className="mt-2 text-[13px] text-coral">품절된 옵션이에요. 다른 옵션을 골라 주세요</p>}
     </FormField>
   );
 }
@@ -338,7 +338,7 @@ export function ShippingFields({ value, onChange }: { value: ShippingAddress; on
         </p>
         <span className="text-[12px] text-grey-400">선택 · 나중에 입력해도 돼요</span>
       </div>
-      <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-toss-blue">
+      <p className="mt-1 flex items-center gap-1 text-[12px] font-medium text-ink">
         <Lock size={12} /> 배송 정보는 친구들에게 공개되지 않습니다.
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
@@ -347,7 +347,7 @@ export function ShippingFields({ value, onChange }: { value: ShippingAddress; on
       </div>
       <PostcodeFields value={value} onChange={set} inputClassName={inputClass} />
       <input value={value.memo ?? ""} maxLength={60} onChange={(e) => set({ memo: e.target.value })} placeholder="배송 메모 (예: 부재 시 문 앞)" className={`${inputClass} mt-2`} />
-      {partial && <p className="mt-2 text-[13px] text-toss-red">수령인 이름, 연락처, 주소를 모두 입력하거나 전부 비워주세요</p>}
+      {partial && <p className="mt-2 text-[13px] text-coral">수령인 이름, 연락처, 주소를 모두 입력하거나 전부 비워주세요</p>}
     </div>
   );
 }

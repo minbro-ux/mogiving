@@ -10,8 +10,8 @@ export function pieceUnit(goal: number) {
  * 목표 금액을 N조각으로 나눈 현황.
  * 마지막 조각은 단위보다 작을 수 있어서, 남은 조각을 모두 사면 정확히 목표 금액이 된다.
  */
-export function pieceInfo(goal: number, raised: number) {
-  const unit = pieceUnit(goal);
+export function pieceInfo(goal: number, raised: number, fixedUnit?: number) {
+  const unit = fixedUnit && fixedUnit > 0 ? fixedUnit : pieceUnit(goal);
   const total = Math.ceil(goal / unit);
   const filled = raised >= goal ? total : Math.min(total, Math.floor(raised / unit));
   return { unit, total, filled, remaining: total - filled };

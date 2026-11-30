@@ -83,7 +83,7 @@ export function AddressSearchModal({
               <div className="px-5 py-12 text-center" data-postcode-error>
                 <p className="text-[15px] font-semibold text-grey-800">주소 검색을 불러오지 못했어요</p>
                 <p className="mt-1 text-[13px] text-grey-500">네트워크 상태를 확인하거나, 주소를 직접 입력해 주세요.</p>
-                <button type="button" onClick={goManual} className="mt-5 h-11 rounded-xl bg-toss-blue px-5 text-[15px] font-semibold text-white active:bg-toss-blue-dark">
+                <button type="button" onClick={goManual} className="mt-5 h-11 rounded-xl bg-ink px-5 text-[15px] font-semibold text-white active:bg-black">
                   직접 입력하기
                 </button>
               </div>

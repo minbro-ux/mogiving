@@ -1,5 +1,5 @@
 import { getShareForOps, type VoucherRequest } from "./shareStore";
-import { deliveryRequestedMessage, giftCompletedMessage, giftCreatedMessage, sendTelegramAlert, voucherRequestedMessage } from "./telegram";
+import { deliveryRequestedMessage, depositSubmittedMessage, giftCompletedMessage, giftCreatedMessage, sendTelegramAlert, voucherRequestedMessage } from "./telegram";
 import type { SharePayload } from "./share";
 import type { ShippingAddress } from "./types";
 
@@ -16,7 +16,7 @@ async function safely(what: string, fn: () => Promise<unknown>) {
   }
 }
 
-/** 🎉 선물 100% 완성 (친구들의 적립으로 완성 또는 수령인 차액 결제) */
+/** 🎉 선물 100% 완성 (친구들의 송금으로 완성 또는 수령인 차액 송금) */
 export const alertGiftCompleted = (shareId: string, topupAmount?: number) =>
   safely("선물 완성", async () => {
     const ops = await getShareForOps(shareId);
@@ -50,3 +50,6 @@ export const alertGiftCreated = (shareId: string) =>
     const p: SharePayload = ops.payload;
     await sendTelegramAlert(giftCreatedMessage({ shareId, ownerName: p.o, productName: p.p.name, goal: p.x?.g ?? p.p.price, deadline: p.d, productUrl: p.x?.u }));
   });
+
+/** 💸 송금 완료 신고 (입금 코드·선물 제목·보낸 사람·금액) */
+export const alertDepositSubmitted = (a: Parameters<typeof depositSubmittedMessage>[0]) => safely("송금 완료", () => sendTelegramAlert(depositSubmittedMessage(a)));

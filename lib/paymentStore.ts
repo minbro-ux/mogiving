@@ -1,49 +1,55 @@
+import { randomUUID } from "crypto";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
-import { ContributeError, type ContributeResult, type ContributionSummary, getContributionSummary, saveContribution, saveTopupContribution } from "./contributionStore";
+import { ContributeError, type ContributionSummary, getContributionSummary, saveDepositContribution } from "./contributionStore";
+import { isDepositCode, makeDepositCode } from "./depositCode";
 import { goalWithFee } from "./fee";
 import { giftStatusOf } from "./giftStatus";
 import { getDelivery, getShare, verifyShareKey } from "./shareStore";
 
 /**
- * 토스페이먼츠 결제 주문 저장소 — 서버 전용.
- * Supabase: mogiving_payment_orders 테이블 + mogiving_finalize_payment() 함수.
- * 환경변수가 없으면 로컬 개발용 JSON 파일(.data/payment-orders.json)을 쓴다.
+ * 계좌송금 주문 저장소 — 서버 전용.
+ * Supabase: mogiving_payment_orders (payment_method = 'transfer') + mogiving_confirm_deposit() 함수.
+ * 환경변수가 없으면 로컬 개발용 JSON 파일(.data/deposit-orders.json)을 쓴다.
  *
- * 결제가 승인되면 곧바로 수령인의 지정 선물 전용 교환권이 발행(구매 확정)된다.
- * 결제 취소는 교환권을 발행하지 못한 결제(그사이 선물이 완성되었거나 기간이 끝난 경우의 초과분)에만 일어난다.
+ * issued(입금 코드 발급) → pending(보낸 사람이 송금 완료를 누름) → confirmed(운영자 입금 확인 → 조각 합산) | canceled
+ * 입금이 확인되기 전에는 조각·롤링페이퍼에 반영되지 않는다.
  */
 
+/** gift: 친구의 선물하기 · topup: 수령인의 차액 송금 */
+export type OrderKind = "gift" | "topup";
+export type DepositStatus = "issued" | "pending" | "confirmed" | "canceled";
 export type RefundStatus = "none" | "required" | "done" | "failed";
 
-/** gift: 친구의 선물 보태기 · topup: 수령인의 차액 결제 */
-export type OrderKind = "gift" | "topup";
-
-export type PaymentOrder = {
+export type DepositOrder = {
   orderId: string;
   shareId: string;
   kind: OrderKind;
   nickname: string;
   message: string;
   amount: number;
-  status: "pending" | "approved" | "finalized" | "failed";
-  paymentKey: string | null;
+  depositCode: string;
+  status: DepositStatus;
+  createdAt: number;
+  submittedAt: number | null;
+  confirmedAt: number | null;
 };
 
-export type FinalizeResult = {
+/** 관리자 입금 확인 목록 행 (선물 제목·받는 사람 포함) */
+export type DepositAdminRow = DepositOrder & { recipient: string; title: string; productName: string; recordedAmount: number | null; refundAmount: number };
+
+export type ConfirmResult = {
   shareId: string;
   kind: OrderKind;
-  contributionId: string | null;
   recordedAmount: number;
-  /** 교환권을 발행하지 못해 결제 취소해야 하는 금액 */
+  /** 선물이 이미 다 채워졌거나 수령 방식이 정해져 반영하지 못한 금액 (운영자가 돌려줘야 함) */
   refundAmount: number;
-  refundStatus: RefundStatus;
   collected: number;
-  count: number;
   goal: number | null;
-  contributedAt: number | null;
-  /** 이 결제로 선물이 처음 100% 완성됐는지 (재시도에는 false) */
+  /** 이 입금으로 선물이 처음 100% 완성됐는지 */
   completedNow: boolean;
+  /** 이미 확인된 주문을 다시 확인한 경우 */
+  already: boolean;
 };
 
 export class PaymentStoreError extends Error {
@@ -55,12 +61,14 @@ export class PaymentStoreError extends Error {
   }
 }
 
-type NewOrder = Pick<PaymentOrder, "orderId" | "shareId" | "kind" | "nickname" | "message" | "amount">;
+type NewDeposit = Pick<DepositOrder, "orderId" | "shareId" | "kind" | "nickname" | "message" | "amount" | "depositCode">;
 
-/** 운영자가 확인해야 하는 결제 취소 주문. 관리자 화면에 내보내므로 결제 키와 참여자 정보는 담지 않는다 */
+/** 운영자가 돌려줘야 하는 초과 입금 (선물이 먼저 완성되었거나 상품권으로 전환된 뒤 확인된 입금) */
 export type RefundAttention = {
   orderId: string;
   shareId: string;
+  depositCode: string | null;
+  nickname: string;
   amount: number;
   refundAmount: number;
   refundStatus: "required" | "failed";
@@ -68,120 +76,186 @@ export type RefundAttention = {
 };
 
 interface PaymentStore {
-  /** 결제 취소가 실패했거나 아직 끝나지 않은 주문 (오래된 순) */
+  create(order: NewDeposit): Promise<void>;
+  get(orderId: string): Promise<DepositOrder | null>;
+  /** issued → pending. 이미 pending이면 그대로 둔다 */
+  submit(orderId: string): Promise<DepositOrder | null>;
+  list(statuses: DepositStatus[], limit: number): Promise<DepositAdminRow[]>;
+  confirm(orderId: string): Promise<ConfirmResult>;
+  /** issued·pending만 취소된다 */
+  cancel(orderId: string): Promise<void>;
   listRefundAttention(limit: number): Promise<RefundAttention[]>;
-  create(order: NewOrder): Promise<void>;
-  get(orderId: string): Promise<PaymentOrder | null>;
-  markApproved(orderId: string, paymentKey: string): Promise<void>;
-  /** 결제 전 상태인 주문만 실패 처리한다 */
-  markFailed(orderId: string, code: string): Promise<void>;
-  finalize(orderId: string, paymentKey: string): Promise<FinalizeResult>;
-  setRefundStatus(orderId: string, status: RefundStatus): Promise<void>;
+  markRefundDone(orderId: string): Promise<void>;
 }
 
 /* ------------------------------ Supabase (배포용) ------------------------------ */
+
+type OrderRow = {
+  order_id: string;
+  share_id: string;
+  kind?: OrderKind;
+  nickname: string;
+  message: string;
+  amount: number;
+  deposit_code: string | null;
+  status: DepositStatus;
+  created_at: string;
+  submitted_at: string | null;
+  confirmed_at: string | null;
+  recorded_amount?: number | null;
+  refund_amount?: number;
+  mogiving_shares?: { payload?: { o?: string; t?: string; p?: { name?: string } } } | null;
+};
+
+const ms = (v: string | null | undefined) => (v ? Date.parse(v) : null);
+const fromRow = (r: OrderRow): DepositOrder => ({
+  orderId: r.order_id,
+  shareId: r.share_id,
+  kind: r.kind === "topup" ? "topup" : "gift",
+  nickname: r.nickname,
+  message: r.message,
+  amount: r.amount,
+  depositCode: r.deposit_code ?? "",
+  status: r.status,
+  createdAt: Date.parse(r.created_at),
+  submittedAt: ms(r.submitted_at),
+  confirmedAt: ms(r.confirmed_at),
+});
 
 function supabaseStore(url: string, serviceKey: string): PaymentStore {
   const base = `${url.replace(/\/$/, "")}/rest/v1`;
   const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" };
   const call = (p: string, init: RequestInit = {}) => fetch(`${base}${p}`, { ...init, headers: { ...headers, ...init.headers }, cache: "no-store" });
-  const order = (id: string) => `/mogiving_payment_orders?order_id=eq.${encodeURIComponent(id)}`;
+  const order = (id: string) => `/mogiving_payment_orders?order_id=eq.${encodeURIComponent(id)}&payment_method=eq.transfer`;
+  const COLS = "order_id,share_id,kind,nickname,message,amount,deposit_code,status,created_at,submitted_at,confirmed_at,recorded_amount,refund_amount";
 
   const fail = async (what: string, res: Response) => {
     const text = await res.text().catch(() => "");
-    let detail: { message?: string } = { message: text.slice(0, 500) };
+    let detail: { code?: string; message?: string } = { message: text.slice(0, 500) };
     try {
-      detail = JSON.parse(text) as { message?: string };
+      detail = JSON.parse(text) as { code?: string; message?: string };
     } catch {
       /* JSON이 아니면 원문 일부만 남긴다 */
     }
-    return new PaymentStoreError(`store_unavailable`, { what, status: res.status, ...detail });
-  };
-
-  const patch = async (what: string, query: string, body: Record<string, unknown>) => {
-    const res = await call(query, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...body, updated_at: new Date().toISOString() }) });
-    if (!res.ok) throw await fail(what, res);
+    // 23505: 확인 대기 중인 같은 입금 코드가 이미 있음 → 호출한 쪽이 코드를 바꿔 다시 시도한다
+    if (detail.code === "23505") return new PaymentStoreError("code_conflict", { what, status: res.status, ...detail });
+    return new PaymentStoreError("store_unavailable", { what, status: res.status, ...detail });
   };
 
   return {
-    async listRefundAttention(limit) {
-      const res = await call(`/mogiving_payment_orders?refund_status=in.(required,failed)&select=order_id,share_id,amount,refund_amount,refund_status,updated_at&order=updated_at.asc&limit=${limit}`);
-      if (!res.ok) throw await fail("listRefundAttention", res);
-      const rows = (await res.json()) as { order_id: string; share_id: string; amount: number; refund_amount: number; refund_status: RefundAttention["refundStatus"]; updated_at: string }[];
-      return rows.map((r) => ({ orderId: r.order_id, shareId: r.share_id, amount: r.amount, refundAmount: r.refund_amount, refundStatus: r.refund_status, updatedAt: r.updated_at }));
-    },
-
-    async create({ orderId, shareId, kind, nickname, message, amount }) {
+    async create({ orderId, shareId, kind, nickname, message, amount, depositCode }) {
       const res = await call("/mogiving_payment_orders", {
         method: "POST",
         headers: { Prefer: "return=minimal" },
-        body: JSON.stringify({ order_id: orderId, share_id: shareId, kind, nickname, message, amount }),
+        body: JSON.stringify({ order_id: orderId, share_id: shareId, kind, nickname, message, amount, deposit_code: depositCode, payment_method: "transfer", status: "issued" }),
       });
       if (!res.ok) throw await fail("create", res);
     },
 
     async get(orderId) {
-      const res = await call(`${order(orderId)}&select=*`);
+      const res = await call(`${order(orderId)}&select=${COLS}`);
       if (!res.ok) throw await fail("get", res);
-      const r = (
-        (await res.json()) as { order_id: string; share_id: string; kind?: OrderKind; nickname: string; message: string; amount: number; status: PaymentOrder["status"]; payment_key: string | null }[]
-      )[0];
-      return r
-        ? { orderId: r.order_id, shareId: r.share_id, kind: r.kind === "topup" ? "topup" : "gift", nickname: r.nickname, message: r.message, amount: r.amount, status: r.status, paymentKey: r.payment_key }
-        : null;
+      const r = ((await res.json()) as OrderRow[])[0];
+      return r ? fromRow(r) : null;
     },
 
-    markApproved: (orderId, paymentKey) => patch("markApproved", `${order(orderId)}&status=eq.pending`, { status: "approved", payment_key: paymentKey }),
-    markFailed: (orderId, code) => patch("markFailed", `${order(orderId)}&status=eq.pending`, { status: "failed", failure_code: code.slice(0, 80) }),
-    setRefundStatus: (orderId, status) => patch("setRefundStatus", order(orderId), { refund_status: status }),
+    async submit(orderId) {
+      const now = new Date().toISOString();
+      const res = await call(`${order(orderId)}&status=eq.issued&select=${COLS}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ status: "pending", submitted_at: now, updated_at: now }),
+      });
+      if (!res.ok) throw await fail("submit", res);
+      const r = ((await res.json()) as OrderRow[])[0];
+      return r ? fromRow(r) : this.get(orderId);
+    },
 
-    async finalize(orderId, paymentKey) {
-      const res = await call("/rpc/mogiving_finalize_payment", { method: "POST", body: JSON.stringify({ p_order_id: orderId, p_payment_key: paymentKey }) });
+    async list(statuses, limit) {
+      const res = await call(
+        `/mogiving_payment_orders?payment_method=eq.transfer&status=in.(${statuses.join(",")})&select=${COLS},mogiving_shares(payload)&order=created_at.desc&limit=${limit}`,
+      );
+      if (!res.ok) throw await fail("list", res);
+      return ((await res.json()) as OrderRow[]).map((r) => {
+        const p = r.mogiving_shares?.payload;
+        return { ...fromRow(r), recipient: p?.o ?? "", title: p?.t ?? "", productName: p?.p?.name ?? "", recordedAmount: r.recorded_amount ?? null, refundAmount: r.refund_amount ?? 0 };
+      });
+    },
+
+    async confirm(orderId) {
+      const res = await call("/rpc/mogiving_confirm_deposit", { method: "POST", body: JSON.stringify({ p_order_id: orderId }) });
       if (!res.ok) {
-        const err = await fail("finalize", res);
+        const err = await fail("confirm", res);
         const message = (err.detail as { message?: string }).message;
-        if (message === "order_not_found" || message === "order_failed" || message === "payment_key_mismatch") throw new PaymentStoreError(message, err.detail);
+        if (message === "order_not_found" || message === "order_closed" || message === "not_transfer" || message === "share_not_found") throw new PaymentStoreError(message, err.detail);
         throw err;
       }
       const r = (
         (await res.json()) as {
           share_id: string;
-          contribution_id: string | null;
+          kind: OrderKind;
           recorded_amount: number;
           refund_amount: number;
-          refund_status: RefundStatus;
           collected_amount: number;
-          contribution_count: number;
           goal: number | null;
-          contributed_at: string | null;
-          kind: OrderKind;
           completed_now: boolean;
+          already_confirmed: boolean;
         }[]
       )[0];
-      if (!r) throw new PaymentStoreError("store_unavailable", { what: "finalize returned no row" });
+      if (!r) throw new PaymentStoreError("store_unavailable", { what: "confirm returned no row" });
       return {
         shareId: r.share_id,
         kind: r.kind === "topup" ? "topup" : "gift",
-        contributionId: r.contribution_id,
-        recordedAmount: r.recorded_amount,
+        recordedAmount: r.recorded_amount ?? 0,
+        refundAmount: r.refund_amount ?? 0,
+        collected: r.collected_amount,
+        goal: r.goal,
+        completedNow: !!r.completed_now,
+        already: !!r.already_confirmed,
+      };
+    },
+
+    async cancel(orderId) {
+      const now = new Date().toISOString();
+      const res = await call(`${order(orderId)}&status=in.(issued,pending)`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ status: "canceled", updated_at: now }) });
+      if (!res.ok) throw await fail("cancel", res);
+    },
+
+    async listRefundAttention(limit) {
+      const res = await call(
+        `/mogiving_payment_orders?refund_status=in.(required,failed)&select=order_id,share_id,deposit_code,nickname,amount,refund_amount,refund_status,updated_at&order=updated_at.asc&limit=${limit}`,
+      );
+      if (!res.ok) throw await fail("listRefundAttention", res);
+      const rows = (await res.json()) as { order_id: string; share_id: string; deposit_code: string | null; nickname: string; amount: number; refund_amount: number; refund_status: RefundAttention["refundStatus"]; updated_at: string }[];
+      return rows.map((r) => ({
+        orderId: r.order_id,
+        shareId: r.share_id,
+        depositCode: r.deposit_code,
+        nickname: r.nickname,
+        amount: r.amount,
         refundAmount: r.refund_amount,
         refundStatus: r.refund_status,
-        collected: r.collected_amount,
-        count: r.contribution_count,
-        goal: r.goal,
-        contributedAt: r.contributed_at ? Date.parse(r.contributed_at) : null,
-        completedNow: !!r.completed_now,
-      };
+        updatedAt: r.updated_at,
+      }));
+    },
+
+    async markRefundDone(orderId) {
+      const res = await call(`/mogiving_payment_orders?order_id=eq.${encodeURIComponent(orderId)}&refund_status=in.(required,failed)`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ refund_status: "done", updated_at: new Date().toISOString() }),
+      });
+      if (!res.ok) throw await fail("markRefundDone", res);
     },
   };
 }
 
 /* ------------------------------ 로컬 파일 (개발용) ------------------------------ */
 
-type FileOrder = PaymentOrder & { result?: FinalizeResult };
+type FileOrder = DepositOrder & { recordedAmount?: number; refundAmount?: number; refundStatus?: RefundStatus; updatedAt?: number };
 
 function fileStore(): PaymentStore {
-  const file = path.join(process.env.SHARE_STORE_DIR ?? path.join(process.cwd(), ".data"), "payment-orders.json");
+  const file = path.join(process.env.SHARE_STORE_DIR ?? path.join(process.cwd(), ".data"), "deposit-orders.json");
   const load = async (): Promise<Record<string, FileOrder>> => {
     try {
       return JSON.parse(await readFile(file, "utf8")) as Record<string, FileOrder>;
@@ -200,100 +274,101 @@ function fileStore(): PaymentStore {
     queue = run.catch(() => undefined);
     return run;
   };
+  const open = (o: FileOrder) => o.status === "issued" || o.status === "pending";
 
   return {
-    listRefundAttention: async (limit) =>
-      Object.values(await load())
-        .flatMap((o) =>
-          o.result?.refundStatus === "required" || o.result?.refundStatus === "failed"
-            ? [{ orderId: o.orderId, shareId: o.shareId, amount: o.amount, refundAmount: o.result.refundAmount, refundStatus: o.result.refundStatus, updatedAt: null }]
-            : [],
-        )
-        .slice(0, limit),
     create: (o) =>
       exclusive(async () => {
         const all = await load();
-        all[o.orderId] = { ...o, status: "pending", paymentKey: null };
+        if (Object.values(all).some((x) => open(x) && x.depositCode === o.depositCode)) throw new PaymentStoreError("code_conflict");
+        all[o.orderId] = { ...o, status: "issued", createdAt: Date.now(), submittedAt: null, confirmedAt: null };
         await save(all);
       }),
-    get: async (orderId) => {
-      const o = (await load())[orderId];
-      return o ? { ...o, kind: o.kind ?? "gift" } : null;
+    get: async (orderId) => (await load())[orderId] ?? null,
+    submit: (orderId) =>
+      exclusive(async () => {
+        const all = await load();
+        const o = all[orderId];
+        if (!o) return null;
+        if (o.status === "issued") {
+          all[orderId] = { ...o, status: "pending", submittedAt: Date.now() };
+          await save(all);
+        }
+        return all[orderId];
+      }),
+    list: async (statuses, limit) => {
+      const all = Object.values(await load())
+        .filter((o) => statuses.includes(o.status))
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, limit);
+      return Promise.all(
+        all.map(async (o) => {
+          const s = await getShare(o.shareId);
+          return { ...o, recipient: s?.o ?? "", title: s?.t ?? "", productName: s?.p.name ?? "", recordedAmount: o.recordedAmount ?? null, refundAmount: o.refundAmount ?? 0 };
+        }),
+      );
     },
-    markApproved: (orderId, paymentKey) =>
-      exclusive(async () => {
-        const all = await load();
-        if (all[orderId]?.status === "pending") {
-          all[orderId] = { ...all[orderId], status: "approved", paymentKey };
-          await save(all);
-        }
-      }),
-    markFailed: (orderId) =>
-      exclusive(async () => {
-        const all = await load();
-        if (all[orderId]?.status === "pending") {
-          all[orderId] = { ...all[orderId], status: "failed" };
-          await save(all);
-        }
-      }),
-    setRefundStatus: (orderId, status) =>
-      exclusive(async () => {
-        const all = await load();
-        const result = all[orderId]?.result;
-        if (result) {
-          all[orderId] = { ...all[orderId], result: { ...result, refundStatus: status } };
-          await save(all);
-        }
-      }),
-    finalize: (orderId, paymentKey) =>
+    confirm: (orderId) =>
       exclusive(async () => {
         const all = await load();
         const o = all[orderId];
         if (!o) throw new PaymentStoreError("order_not_found");
-        if (o.status === "failed") throw new PaymentStoreError("order_failed");
-        if (o.paymentKey && o.paymentKey !== paymentKey) throw new PaymentStoreError("payment_key_mismatch");
-        // 다시 확인하는 요청에는 저장된 결과를 돌려주되, 완성 알림은 처음 한 번만
-        if (o.status === "finalized" && o.result) return { ...o.result, completedNow: false };
-
-        const kind = o.kind ?? "gift";
-        let result: FinalizeResult;
-        try {
-          const r: ContributeResult =
-            kind === "topup" ? await saveTopupContribution(o.shareId, o.amount) : await saveContribution(o.shareId, { nickname: o.nickname, message: o.message, amount: o.amount });
-          const refundAmount = o.amount - r.contribution.amount;
-          result = {
+        const summary = await getContributionSummary(o.shareId);
+        if (o.status === "confirmed")
+          return {
             shareId: o.shareId,
-            kind,
-            contributionId: r.contribution.id,
-            recordedAmount: r.contribution.amount,
-            refundAmount,
-            refundStatus: refundAmount > 0 ? "required" : "none",
-            collected: r.collected,
-            count: r.count,
-            goal: r.goal,
-            contributedAt: r.contribution.createdAt,
-            completedNow: r.completedNow,
-          };
-        } catch (e) {
-          if (!(e instanceof ContributeError) || !["funding_closed", "share_not_found", "goal_missing", "topup_unavailable"].includes(e.code)) throw e;
-          const s = await getContributionSummary(o.shareId);
-          result = {
-            shareId: o.shareId,
-            kind,
-            contributionId: null,
-            recordedAmount: 0,
-            refundAmount: o.amount,
-            refundStatus: "required",
-            collected: s?.collected ?? 0,
-            count: s?.count ?? 0,
-            goal: s?.goal ?? null,
-            contributedAt: null,
+            kind: o.kind,
+            recordedAmount: o.recordedAmount ?? 0,
+            refundAmount: o.refundAmount ?? 0,
+            collected: summary?.collected ?? 0,
+            goal: summary?.goal ?? null,
             completedNow: false,
+            already: true,
           };
+        if (!open(o)) throw new PaymentStoreError("order_closed");
+        let recorded = 0;
+        let completedNow = false;
+        let collected = summary?.collected ?? 0;
+        let goal = summary?.goal ?? null;
+        try {
+          const r = await saveDepositContribution(o.shareId, { nickname: o.nickname, message: o.message, amount: o.amount });
+          recorded = r.contribution.amount;
+          completedNow = r.completedNow;
+          collected = r.collected;
+          goal = r.goal;
+        } catch (e) {
+          if (!(e instanceof ContributeError) || e.code !== "funding_closed") throw e;
         }
-        all[orderId] = { ...o, kind, status: "finalized", paymentKey, result };
+        const refundAmount = o.amount - recorded;
+        all[orderId] = { ...o, status: "confirmed", confirmedAt: Date.now(), recordedAmount: recorded, refundAmount, refundStatus: refundAmount > 0 ? "required" : "none", updatedAt: Date.now() };
         await save(all);
-        return result;
+        return { shareId: o.shareId, kind: o.kind, recordedAmount: recorded, refundAmount, collected, goal, completedNow, already: false };
+      }),
+    cancel: (orderId) =>
+      exclusive(async () => {
+        const all = await load();
+        const o = all[orderId];
+        if (o && open(o)) {
+          all[orderId] = { ...o, status: "canceled", updatedAt: Date.now() };
+          await save(all);
+        }
+      }),
+    listRefundAttention: async (limit) =>
+      Object.values(await load())
+        .flatMap((o) =>
+          o.refundStatus === "required" || o.refundStatus === "failed"
+            ? [{ orderId: o.orderId, shareId: o.shareId, depositCode: o.depositCode, nickname: o.nickname, amount: o.amount, refundAmount: o.refundAmount ?? 0, refundStatus: o.refundStatus, updatedAt: null }]
+            : [],
+        )
+        .slice(0, limit),
+    markRefundDone: (orderId) =>
+      exclusive(async () => {
+        const all = await load();
+        const o = all[orderId];
+        if (o?.refundStatus === "required" || o?.refundStatus === "failed") {
+          all[orderId] = { ...o, refundStatus: "done", updatedAt: Date.now() };
+          await save(all);
+        }
       }),
   };
 }
@@ -303,13 +378,35 @@ const store: PaymentStore =
     ? supabaseStore(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
     : fileStore();
 
-export const createPaymentOrder = (o: NewOrder) => store.create(o);
-export const getPaymentOrder = (orderId: string) => store.get(orderId);
-export const markOrderApproved = (orderId: string, paymentKey: string) => store.markApproved(orderId, paymentKey);
-export const markOrderFailed = (orderId: string, code: string) => store.markFailed(orderId, code);
-export const finalizePayment = (orderId: string, paymentKey: string) => store.finalize(orderId, paymentKey);
-export const setRefundStatus = (orderId: string, status: RefundStatus) => store.setRefundStatus(orderId, status);
+const CODE_ATTEMPTS = 8;
+export const newDepositOrderId = () => `dp_${randomUUID().replace(/-/g, "")}`;
+
+/**
+ * 입금 코드를 발급하며 주문을 만든다. 확인 대기 중인 다른 주문과 코드가 겹치면 숫자를 바꿔 다시 시도한다.
+ * recipientName: 받는 사람(선물 주인공) 이름 — 코드 앞 2~3글자
+ */
+export async function createDepositOrder(o: Omit<NewDeposit, "orderId" | "depositCode">, recipientName: string): Promise<DepositOrder> {
+  for (let i = 0; i < CODE_ATTEMPTS; i++) {
+    const order = { ...o, orderId: newDepositOrderId(), depositCode: makeDepositCode(recipientName) };
+    if (!isDepositCode(order.depositCode)) throw new PaymentStoreError("bad_code", { code: order.depositCode });
+    try {
+      await store.create(order);
+      return { ...order, status: "issued", createdAt: Date.now(), submittedAt: null, confirmedAt: null };
+    } catch (e) {
+      if (e instanceof PaymentStoreError && e.code === "code_conflict") continue;
+      throw e;
+    }
+  }
+  throw new PaymentStoreError("code_exhausted");
+}
+
+export const getDepositOrder = (orderId: string) => store.get(orderId);
+export const submitDepositOrder = (orderId: string) => store.submit(orderId);
+export const listDepositOrders = (statuses: DepositStatus[], limit: number) => store.list(statuses, limit);
+export const confirmDepositOrder = (orderId: string) => store.confirm(orderId);
+export const cancelDepositOrder = (orderId: string) => store.cancel(orderId);
 export const listRefundAttention = (limit: number) => store.listRefundAttention(limit);
+export const markRefundDone = (orderId: string) => store.markRefundDone(orderId);
 
 /** 참여 요약 + 공동 선물 상태 + 배송 접수. 화면 동기화와 공유 화면이 함께 쓴다 */
 export async function getFundingSummary(shareId: string, ownerKey?: string): Promise<ContributionSummary | null> {
@@ -325,7 +422,7 @@ export async function getFundingSummary(shareId: string, ownerKey?: string): Pro
   return { ...summary, status, delivery };
 }
 
-/** 지금 이 선물의 결제 가능 여부. 선물을 읽지 못하면 null */
+/** 지금 이 선물에 보낼 수 있는지. 선물을 읽지 못하면 null */
 export async function fundingAvailability(shareId: string) {
   const share = await getShare(shareId);
   if (!share) return null;
@@ -335,14 +432,16 @@ export async function fundingAvailability(shareId: string) {
   const status = summary.status ?? "ACTIVE";
   return {
     status,
-    /** 친구가 선물을 보탤 수 있는지 */
+    /** 친구가 선물을 보낼 수 있는지 */
     open: status === "ACTIVE" && share.d > Date.now() && summary.collected < goal,
     achieved: status === "COMPLETED_FULL" || summary.collected >= goal,
-    /** 수령인이 차액 결제 또는 모바일 상품권 전환을 고를 수 있는지 */
+    /** 수령인이 차액 송금 또는 모바일 상품권 전환을 고를 수 있는지 */
     pendingChoice: status === "PENDING_CHOICE" && !summary.delivery,
     remaining: Math.max(0, goal - summary.collected),
     goal,
     collected: summary.collected,
     productName: share.p.name,
+    recipientName: share.o,
+    title: share.t,
   };
 }

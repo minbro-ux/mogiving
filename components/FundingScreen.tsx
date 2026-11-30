@@ -2,23 +2,26 @@
 
 import { useState } from "react";
 import { CheckCircle2, ChevronRight, Clock, Eye, EyeOff, Lock, Map as MapIcon, MapPin, Plus, Share2, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
+import type { MyPendingDeposit } from "@/lib/deposit";
 import { dDay, percent, shortWon, timeAgo, won } from "@/lib/format";
 import { FEE_PERCENT, feeAmount } from "@/lib/fee";
 import { VOUCHER_SEND_BUSINESS_DAYS } from "@/lib/policy";
 import { sumAmount } from "@/lib/mock";
 import { pieceInfo } from "@/lib/pieces";
 import type { Funding, FundingGift, FundingVoucher, GiftReason, Participant, ShippingAddress } from "@/lib/types";
-import { GiftVoucherNotice } from "./GiftNotice";
-import { VoucherLedger } from "./GiftVoucher";
+import { GiftNotice } from "./GiftNotice";
 import { NextWishSheet } from "./ShopScreen";
 import { StakeCardSheet, StakeMapSheet } from "./StakeMap";
-import { Badge, BottomCTA, Button, PieceGrid, ProductThumb, ProgressBar, Segmented, Switch } from "./ui";
+import { BottomCTA, Button, Eyebrow, PieceGrid, ProductThumb, Segmented, Switch } from "./ui";
 
 export type Role = "owner" | "friend";
+
+const DAY = 86_400_000;
 
 export function FundingScreen({
   funding,
   role,
+  myPending = [],
   onRoleChange,
   onBrowse,
   onParticipate,
@@ -29,6 +32,8 @@ export function FundingScreen({
 }: {
   funding: Funding;
   role: Role;
+  /** 이 기기에서 보낸 뒤 아직 입금 확인 전인 송금 */
+  myPending?: MyPendingDeposit[];
   /** 없으면 시점 토글을 숨긴다 (공유 링크 화면) */
   onRoleChange?: (r: Role) => void;
   /** 주최자가 선물 고르기 화면으로 돌아가는 링크. 공유 링크로 들어온 친구에게는 보이지 않는다 */
@@ -37,7 +42,7 @@ export function FundingScreen({
   onShare: () => void;
   onResolve: () => void;
   onToast: (msg: string) => void;
-  /** 1차 선물 완성 후 다음 선물 위시(2탄) 생성 */
+  /** 1차 선물 완성 후 다음 위시리스트(2탄) 생성 */
   onCreateNext: (f: Funding) => void;
 }) {
   const [showAmounts, setShowAmounts] = useState(true);
@@ -46,30 +51,28 @@ export function FundingScreen({
   const [nextOpen, setNextOpen] = useState(false);
   const raised = sumAmount(funding.participants);
   const pct = percent(raised, funding.goal);
-  const pieces = pieceInfo(funding.goal, raised);
+  const pieces = pieceInfo(funding.goal, raised, funding.product.pieceUnit);
   const isOwner = role === "owner";
-  const { phase, product, resolution } = funding;
+  const { phase, resolution } = funding;
   const hasStakes = funding.participants.length > 0;
   const canMakeCard = isOwner && phase === "done" && resolution?.kind === "gift";
   const needsChoice = phase === "achieved" || phase === "under";
-  // 선물 100% 완성 후 주인공 시점에만 다음 선물 위시 만들기 유도
+  // 선물 100% 완성 후 주인공 시점에만 다음 위시리스트 만들기 유도
   const showNextRound = isOwner && (phase === "achieved" || resolution?.kind === "gift");
 
   return (
-    <div className="min-h-dvh bg-white pb-8">
+    <div className="min-h-dvh bg-canvas pb-8">
       {/* 상단 내비게이션 */}
-      {/* 공유 링크로 들어온 친구에게는 이 화면이 첫 화면이라 뒤로가기를 두지 않는다. 빈 왼쪽 칸은 타이틀을 가운데에 두기 위한 자리 */}
-      <header className="sticky top-0 z-20 grid h-14 grid-cols-[44px_1fr_44px] items-center bg-white/95 px-2 backdrop-blur">
-        <span aria-hidden />
-        <span className="text-center text-[17px] font-bold text-grey-900">모기빙</span>
-        <button onClick={onShare} className="justify-self-end rounded-full p-2.5 text-grey-800 active:bg-grey-100" aria-label="공유">
-          <Share2 size={21} />
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line bg-canvas/90 px-4 backdrop-blur">
+        <span className="font-display text-[19px] font-black tracking-[-0.04em] text-ink">mogiving</span>
+        <button onClick={onShare} className="-mr-1.5 rounded-full p-2.5 text-ink active:bg-grey-100" aria-label="공유">
+          <Share2 size={20} />
         </button>
       </header>
 
       {/* 시점 전환(개발·테스트용): 수령자 본인 vs 친구. 공유 링크 화면에서는 노출하지 않는다 */}
       {onRoleChange && (
-        <div className="px-5 pb-2">
+        <div className="px-5 pt-3">
           <Segmented
             value={role}
             onChange={onRoleChange}
@@ -81,142 +84,131 @@ export function FundingScreen({
         </div>
       )}
 
-      {/* 선물 정보 */}
+      {/* 인스타 스토리 캡처용 요약 카드 */}
       <section className="px-5 pt-4">
-        <div className="flex items-center gap-2">
-          <PhaseBadge funding={funding} />
-          {funding.round > 1 && <Badge tone="grey">{funding.round}탄</Badge>}
-          <span className="text-[13px] text-grey-500">{funding.ownerName}님의 공동 선물</span>
-        </div>
-        <h1 className="mt-2 text-[24px] font-bold leading-tight text-grey-900">{funding.title}</h1>
+        <StoryCard funding={funding} pct={pct} pieces={pieces} />
+      </section>
 
-        <div className="mt-5 flex gap-4 rounded-[24px] bg-grey-50 p-4">
-          <ProductThumb product={product} size="md" className="!h-24 !w-24 !text-5xl" />
-          <div className="min-w-0 flex-1 py-0.5">
-            <p className="text-[13px] font-medium text-grey-500">
-              {product.mall} · {product.brand}
+      {/* 상품 정보 */}
+      <section className="px-5 pt-3">
+        <div className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3.5">
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-[10px] font-extrabold uppercase tracking-[0.12em] text-grey-500">
+              {funding.product.brand} · {funding.product.mall}
             </p>
-            <p className="mt-0.5 line-clamp-2 text-[15px] font-medium leading-snug text-grey-800">{product.name}</p>
-            {product.option && (
-              <p className="mt-1 inline-flex max-w-full rounded-md bg-white px-1.5 py-0.5 text-[12px] font-medium text-grey-600 ring-1 ring-grey-200">
-                <span className="truncate">옵션 · {product.option}</span>
-              </p>
-            )}
-            <p className="mt-1.5 text-[13px] text-grey-500">
-              선물 총액 <b className="text-[15px] text-grey-900">{won(funding.goal)}</b>
-            </p>
+            <p className="mt-0.5 line-clamp-2 text-[14px] font-semibold leading-snug text-ink">{funding.product.name}</p>
+            {funding.product.option && <p className="mt-1 text-[12px] font-medium text-grey-500">옵션 · {funding.product.option}</p>}
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="eyebrow text-[10px] text-grey-400">Total</p>
+            <p className="font-display text-[16px] font-black text-ink">{won(funding.goal)}</p>
           </div>
         </div>
 
         {/* 배송지: 주최자 본인 화면에만 (친구 시점·공유 링크에는 데이터 자체가 없음) */}
         {isOwner && funding.shipping && <ShippingCard shipping={funding.shipping} />}
+      </section>
+
+      {/* 조각 보드: 스탬프 티켓 */}
+      <section className="px-5 pt-6">
+        <div className="rounded-[24px] border border-line bg-white p-5">
+          <div className="flex items-end justify-between">
+            <div>
+              <Eyebrow>Piece Board</Eyebrow>
+              <p className="mt-1 font-display text-[30px] font-black leading-none tracking-[-0.03em] text-ink">
+                {pieces.filled}
+                <span className="text-[16px] font-extrabold text-grey-400"> / {pieces.total} PIECES</span>
+              </p>
+            </div>
+            <span className="rounded-full bg-ink px-2.5 py-1 font-display text-[11px] font-extrabold text-white">1 PIECE = {shortWon(pieces.unit)}</span>
+          </div>
+          <div className="mt-4">
+            <PieceGrid total={pieces.total} filled={pieces.filled} />
+          </div>
+          <div className="mt-3.5 flex items-center justify-between text-[13px]">
+            <span className="font-semibold text-grey-600">{funding.participants.length}명이 채웠어요</span>
+            <span className="font-bold text-ink">
+              {raised < funding.goal ? (isOwner ? `${won(funding.goal - raised)} 남음` : `${pieces.remaining}조각 남음`) : "100% COMPLETE ✦"}
+            </span>
+          </div>
+          {isOwner && (
+            <div className="mt-3 flex items-center justify-between rounded-xl bg-canvas px-3.5 py-2.5 text-[13px]">
+              <span className="flex items-center gap-1 text-grey-600">
+                <Lock size={12} /> 모인 금액 (나만 보여요)
+              </span>
+              <b className="font-display text-[15px] text-ink">{won(raised)}</b>
+            </div>
+          )}
+          {myPending.length > 0 && <PendingNote pending={myPending} />}
+        </div>
 
         {hasStakes && (
           <button
             onClick={() => setStakeOpen(true)}
-            className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-grey-200 px-4 py-3 text-left active:bg-grey-50"
+            className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-left active:bg-grey-50"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-toss-blue-light text-toss-blue">
-              <MapIcon size={18} />
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lime text-ink">
+              <MapIcon size={17} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold text-grey-900">선물 조각 지도 보기</span>
-              <span className="block text-[12px] text-grey-500">
-                {isOwner ? "누가 선물의 어느 부분을 채웠는지 확인해요" : "선물 위에서 내 자리를 확인해요"}
-              </span>
+              <span className="block text-[15px] font-bold text-ink">선물 조각 지도 보기</span>
+              <span className="block text-[12px] text-grey-500">{isOwner ? "누가 선물의 어느 부분을 채웠는지 확인해요" : "선물 위에서 내 자리를 확인해요"}</span>
             </span>
             <ChevronRight size={20} className="text-grey-400" />
           </button>
         )}
       </section>
 
-      {/* 선물 적립 현황: 받는 사람은 금액, 친구는 조각 수만 */}
-      <section className="px-5 pt-6">
-        <div className="flex items-end justify-between">
-          <div>
-            <p className="text-[14px] text-grey-600">{isOwner ? "선물 적립 금액" : "지금까지 채워진 조각"}</p>
-            <p className="mt-0.5 text-[28px] font-bold tracking-tight text-grey-900">
-              {isOwner ? (
-                won(raised)
-              ) : (
-                <>
-                  {pieces.filled}
-                  <span className="text-[18px] font-semibold text-grey-500"> / {pieces.total}조각</span>
-                </>
-              )}
-            </p>
-          </div>
-          <p className={`text-right text-[26px] font-bold ${pct >= 100 ? "text-toss-green" : "text-toss-blue"}`}>
-            <span className="block text-[12px] font-medium text-grey-500">선물 완성도</span>
-            {pct}%
-          </p>
-        </div>
-        <div className="mt-3">
-          {isOwner ? (
-            <ProgressBar value={pct} tone={pct >= 100 ? "green" : "blue"} />
-          ) : (
-            <PieceGrid total={pieces.total} filled={pieces.filled} />
-          )}
-        </div>
-        <div className="mt-2.5 flex justify-between text-[13px] text-grey-500">
-          <span>
-            {funding.participants.length}명 참여 · 1조각 {shortWon(pieces.unit)}
-          </span>
-          <span>
-            {raised < funding.goal ? (isOwner ? `${won(funding.goal - raised)} 남았어요` : `${pieces.remaining}조각 남았어요`) : "선물 100% 완성!"}
-          </span>
-        </div>
-        <VoucherLedger participants={funding.participants} isOwner={isOwner} />
-      </section>
-
       {/* 상태 카드: 100% 완성 / 수령 방식 선택 대기 / 수령 완료 */}
-      <section className="px-5 pt-6">
-        <StatusCard funding={funding} raised={raised} isOwner={isOwner} onResolve={onResolve} />
-        {showNextRound && <NextRoundBanner round={funding.round + 1} onClick={() => setNextOpen(true)} />}
-      </section>
+      {phase !== "active" && (
+        <section className="px-5 pt-6">
+          <StatusCard funding={funding} raised={raised} isOwner={isOwner} onResolve={onResolve} />
+        </section>
+      )}
+      {showNextRound && (
+        <section className="px-5">
+          <NextRoundBanner round={funding.round + 1} onClick={() => setNextOpen(true)} />
+        </section>
+      )}
 
-      {/* 수령자 메시지 */}
+      {/* 주인공 한마디 (스티커 메모) */}
       <section className="px-5 pt-6">
-        <div className="relative rounded-[20px] bg-toss-blue-light/60 p-4 text-[15px] leading-relaxed text-grey-800">
-          <p className="mb-1 text-[13px] font-semibold text-toss-blue">{funding.ownerName}님의 한마디</p>
-          {funding.ownerMessage}
+        <div className="relative rotate-[-0.6deg] rounded-2xl border border-ink bg-lime-soft p-4 text-[15px] leading-relaxed text-ink">
+          <span className="absolute -top-2.5 left-4 rotate-[-3deg] rounded-md bg-ink px-2 py-0.5 font-display text-[10px] font-extrabold tracking-[0.1em] text-white">
+            FROM {funding.ownerName.toUpperCase()}
+          </span>
+          <p className="pt-1">{funding.ownerMessage}</p>
         </div>
       </section>
-
-      <div className="mt-8 h-3 bg-grey-50" />
 
       {/* 롤링페이퍼: 받는 사람만 전체 열람, 친구는 비공개 */}
-      <section className="px-5 pt-6">
+      <section className="px-5 pt-8">
         {isOwner ? (
           <>
-            <div className="flex items-center justify-between">
-              <h2 className="text-[20px] font-bold text-grey-900">
-                롤링페이퍼 <span className="text-toss-blue">{funding.participants.length}</span>
-              </h2>
+            <div className="flex items-end justify-between">
+              <div>
+                <Eyebrow>Rolling Paper</Eyebrow>
+                <h2 className="mt-1 text-[21px] font-extrabold tracking-[-0.02em] text-ink">
+                  축하 롤링페이퍼 <span className="font-display">{funding.participants.length}</span>
+                </h2>
+              </div>
               {funding.participants.length > 0 && (
-                <label className="flex items-center gap-2 text-[13px] font-medium text-grey-600">
-                  {showAmounts ? <Eye size={15} /> : <EyeOff size={15} />} 금액 보기
+                <label className="flex items-center gap-2 text-[12px] font-semibold text-grey-600">
+                  {showAmounts ? <Eye size={14} /> : <EyeOff size={14} />} 금액
                   <Switch checked={showAmounts} onChange={setShowAmounts} />
                 </label>
               )}
             </div>
-            <p className="mt-1.5 flex items-center gap-1 text-[13px] text-grey-500">
-              <Lock size={12} /> 메시지와 참여 금액은 받는 사람인 나에게만 보여요
+            <p className="mt-1.5 flex items-center gap-1 text-[12px] text-grey-500">
+              <Lock size={12} /> 메시지와 금액은 받는 사람인 나에게만 보여요
             </p>
-
-            {showAmounts && funding.participants.length > 0 && <AmountSummary participants={funding.participants} />}
-
             {funding.participants.length === 0 ? (
-              <div className="py-14 text-center">
+              <div className="mt-4 rounded-2xl border border-dashed border-grey-300 bg-white py-12 text-center">
                 <p className="text-4xl">💌</p>
-                <p className="mt-3 text-[15px] text-grey-500">링크를 공유하고 첫 축하를 받아보세요</p>
+                <p className="mt-3 text-[14px] font-medium text-grey-500">링크를 공유하고 첫 축하를 받아보세요</p>
               </div>
             ) : (
-              <ul className="mt-4 divide-y divide-grey-100">
-                {[...funding.participants].reverse().map((p) => (
-                  <FeedItem key={p.id} p={p} showAmount={showAmounts} />
-                ))}
-              </ul>
+              <Postcards participants={[...funding.participants].reverse()} ownerName={funding.ownerName} showAmount={showAmounts} />
             )}
           </>
         ) : (
@@ -227,15 +219,14 @@ export function FundingScreen({
       {/* 헤더에 뒤로가기가 없으므로, 주최자에게만 선물 고르기로 돌아가는 길을 둔다 */}
       {isOwner && onBrowse && (
         <div className="mt-8 flex justify-center px-5">
-          <button onClick={onBrowse} className="inline-flex items-center gap-0.5 rounded-full px-3 py-2 text-[14px] font-medium text-grey-500 active:bg-grey-100">
+          <button onClick={onBrowse} className="inline-flex items-center gap-0.5 rounded-full px-3 py-2 text-[14px] font-semibold text-grey-500 active:bg-grey-100">
             다른 선물 둘러보기 <ChevronRight size={16} />
           </button>
         </div>
       )}
 
-      {/* 결제 전 꼭 알아야 할 선물 교환권 구매 안내 (상품 상세 하단 고정) */}
       <section className="px-5 pt-8">
-        <GiftVoucherNotice />
+        <GiftNotice />
       </section>
 
       {/* 하단 CTA */}
@@ -253,7 +244,7 @@ export function FundingScreen({
             </Button>
           )
         ) : phase === "active" ? (
-          <Button onClick={onParticipate}>🧩 선물 보태기</Button>
+          <Button onClick={onParticipate}>🧩 한 조각 선물하기</Button>
         ) : (
           <Button disabled>{phase === "under" ? "선물 기간이 끝났어요" : "완성된 선물이에요"}</Button>
         )}
@@ -290,46 +281,110 @@ export function FundingScreen({
   );
 }
 
-function PhaseBadge({ funding: { phase, deadline, resolution } }: { funding: Funding }) {
-  if (phase === "active")
-    return (
-      <Badge tone="blue">
-        <Clock size={12} /> {dDay(deadline)}
-      </Badge>
+/* ------------------------------- 스토리 요약 카드 ------------------------------- */
+
+/**
+ * 인스타 스토리에 캡처해 올리기 좋은 요약 카드: 상품 이미지 + 달성률 + D-DAY + 타이틀.
+ * 금액은 담지 않는다 (조각 수와 %만)
+ */
+function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pieces: { filled: number; total: number } }) {
+  const { phase, deadline, resolution } = funding;
+  const left = deadline - Date.now();
+  const urgent = phase === "active" && left > 0 && left <= 2 * DAY;
+  const sticker =
+    phase === "active" ? (
+      <span className={`rotate-6 rounded-xl px-3 py-2 text-center font-display leading-none ${urgent ? "bg-coral text-white" : "bg-white text-ink"}`}>
+        <span className="block text-[9px] font-extrabold tracking-[0.14em] opacity-70">D-DAY</span>
+        <span className="mt-1 block text-[22px] font-black">{dDay(deadline).replace("오늘 마감", "D-0")}</span>
+      </span>
+    ) : (
+      <span className="rotate-6 rounded-xl bg-lime px-3 py-2 text-center font-display leading-none text-ink">
+        <span className="block text-[9px] font-extrabold tracking-[0.14em] opacity-70">STATUS</span>
+        <span className="mt-1 block text-[15px] font-black">
+          {phase === "under" ? "TIME UP" : phase === "done" && resolution?.kind === "voucher" ? "VOUCHER" : "COMPLETE"}
+        </span>
+      </span>
     );
-  if (phase === "achieved") return <Badge tone="green">100% 완성</Badge>;
-  if (phase === "done") return resolution?.kind === "voucher" ? <Badge tone="blue">상품권 전환</Badge> : <Badge tone="green">수령 완료</Badge>;
+
   return (
-    <Badge tone="orange">
-      <Clock size={12} /> 수령 방식 선택 중
-    </Badge>
+    <article className="relative overflow-hidden rounded-[28px] bg-ink p-5 text-white shadow-[0_18px_40px_rgba(17,17,17,0.18)]">
+      {/* 배경 장식 */}
+      <span className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-lime/15 blur-2xl" aria-hidden />
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="eyebrow text-[11px] text-lime">
+            Wishlist{funding.round > 1 ? ` · Vol.${funding.round}` : ""}
+          </p>
+          <h1 className="mt-2 text-[24px] font-extrabold leading-[1.22] tracking-[-0.03em]">{funding.title}</h1>
+          <p className="mt-1.5 text-[13px] font-medium text-white/60">{funding.ownerName}님의 위시리스트</p>
+        </div>
+        {sticker}
+      </div>
+
+      <div className="relative mt-5 overflow-hidden rounded-2xl bg-white">
+        <ProductThumb product={funding.product} size="lg" className="!aspect-[5/4] !rounded-none !text-[96px]" />
+        <span className="absolute bottom-3 left-3 -rotate-2 rounded-lg bg-lime px-2.5 py-1 font-display text-[11px] font-black tracking-[0.06em] text-ink ring-1 ring-ink">
+          {pieces.total} PIECES GIFT
+        </span>
+      </div>
+
+      <div className="relative mt-5 flex items-end justify-between">
+        <div>
+          <p className="eyebrow text-[10px] text-white/50">Progress</p>
+          <p className="font-display text-[56px] font-black leading-[0.9] tracking-[-0.05em] text-lime">
+            {Math.min(100, pct)}
+            <span className="text-[26px]">%</span>
+          </p>
+        </div>
+        <p className="pb-1 text-right font-display text-[13px] font-extrabold leading-tight text-white/80">
+          {pieces.filled}/{pieces.total}
+          <br />
+          <span className="text-[10px] tracking-[0.12em] text-white/50">PIECES FILLED</span>
+        </p>
+      </div>
+      <div className="relative mt-3 flex gap-[3px]" aria-hidden>
+        {Array.from({ length: pieces.total }, (_, i) => (
+          <span key={i} className={`h-2.5 flex-1 rounded-[2px] ${i < pieces.filled ? "bg-lime" : "bg-white/15"}`} />
+        ))}
+      </div>
+      <p className="relative mt-4 flex items-center justify-between font-display text-[10px] font-extrabold tracking-[0.14em] text-white/40">
+        <span>MOGIVING · GIFT TOGETHER</span>
+        <span>{new Date(funding.deadline).toLocaleDateString("ko-KR", { month: "2-digit", day: "2-digit" }).replace(/\s/g, "")}</span>
+      </p>
+    </article>
   );
 }
 
-const AVATAR_COLORS = ["#E8F1FF", "#FFEEEE", "#E5F8EF", "#FFF3E0", "#F3EEFF", "#E9F7FB"];
+/* --------------------------------- 롤링페이퍼 --------------------------------- */
 
-function FeedItem({ p, showAmount }: { p: Participant; showAmount: boolean }) {
-  const color = AVATAR_COLORS[p.nickname.charCodeAt(0) % AVATAR_COLORS.length];
+const PAPER = ["#FFF6C9", "#EAFBC2", "#FFE6E1", "#FFFFFF", "#E9EEF5"];
+const TILT = ["-rotate-[1.4deg]", "rotate-[1deg]", "-rotate-[0.6deg]", "rotate-[1.6deg]"];
+
+/** 포스트잇·엽서 카드로 쌓이는 롤링페이퍼 (2열) */
+function Postcards({ participants, ownerName, showAmount, pending }: { participants: Participant[]; ownerName: string; showAmount: boolean; pending?: boolean }) {
   return (
-    <li className="flex gap-3 py-4">
-      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[15px] font-bold text-grey-700" style={{ backgroundColor: color }}>
-        {p.nickname.slice(0, 1)}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className="text-[15px] font-semibold text-grey-900">{p.nickname}</span>
-          {p.isMe && <Badge tone="blue">나</Badge>}
-          <span className="text-[12px] text-grey-400">{timeAgo(p.createdAt)}</span>
-        </div>
-        <p className="mt-1 text-[15px] leading-relaxed text-grey-700">{p.message}</p>
-      </div>
-      {showAmount && (
-        <span className="shrink-0 pt-0.5 text-right">
-          <span className="block text-[15px] font-bold text-toss-blue">{won(p.amount)}</span>
-          <span className="block text-[11px] font-semibold text-toss-green">교환권 지급 완료</span>
-        </span>
-      )}
-    </li>
+    <ul className="mt-4 columns-2 gap-3 [column-fill:_balance]">
+      {participants.map((p, i) => (
+        <li
+          key={p.id}
+          className={`mb-3 break-inside-avoid rounded-[14px] p-3.5 shadow-[0_6px_14px_rgba(17,17,17,0.07)] ring-1 ring-ink/5 ${TILT[i % TILT.length]}`}
+          style={{ backgroundColor: PAPER[(p.nickname.charCodeAt(0) + i) % PAPER.length] }}
+        >
+          <p className="eyebrow text-[9px] text-grey-500">To. {ownerName}</p>
+          <p className="postcard-lines mt-1.5 min-h-[56px] whitespace-pre-wrap break-words text-[14px] font-medium leading-7 text-ink">{p.message || "🎁"}</p>
+          <div className="mt-2 flex items-end justify-between gap-1">
+            <div className="min-w-0">
+              <p className="truncate text-[12px] font-bold text-ink">
+                From. {p.nickname}
+                {p.isMe && <span className="ml-1 rounded bg-ink px-1 py-[1px] text-[9px] text-white">나</span>}
+              </p>
+              <p className="text-[10px] text-grey-500">{pending ? "입금 확인 중" : timeAgo(p.createdAt)}</p>
+            </div>
+            {showAmount && <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 font-display text-[11px] font-extrabold text-lime">{shortWon(p.amount)}</span>}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -339,47 +394,39 @@ function PrivateFeed({ funding }: { funding: Funding }) {
   const mine = funding.participants.filter((p) => p.isMe);
   return (
     <>
-      <h2 className="text-[20px] font-bold text-grey-900">롤링페이퍼</h2>
-      <div className="mt-4 rounded-[20px] bg-grey-50 px-5 py-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white text-grey-500">
-          <Lock size={22} />
+      <Eyebrow>Rolling Paper</Eyebrow>
+      <h2 className="mt-1 text-[21px] font-extrabold tracking-[-0.02em] text-ink">축하 롤링페이퍼</h2>
+      <div className="relative mt-4 overflow-hidden rounded-2xl border border-line bg-white px-5 py-7 text-center">
+        {/* 뒤집어 놓은 엽서들 */}
+        <div className="mx-auto flex w-max -space-x-6" aria-hidden>
+          {PAPER.slice(0, Math.min(4, Math.max(1, n))).map((c, i) => (
+            <span key={c} className={`h-14 w-12 rounded-lg border border-ink/10 ${TILT[i]}`} style={{ backgroundColor: c }} />
+          ))}
         </div>
-        <p className="mt-3 text-[16px] font-bold text-grey-900">{n > 0 ? `${n}명이 마음을 보냈어요` : "아직 도착한 마음이 없어요"}</p>
-        <p className="mt-1 text-[13px] leading-relaxed text-grey-500">
-          친구들의 메시지와 참여 금액은
-          <br />
-          {funding.ownerName}님만 볼 수 있어요
+        <p className="mt-4 text-[16px] font-extrabold text-ink">{n > 0 ? `${n}장의 축하 엽서가 도착했어요` : "아직 도착한 엽서가 없어요"}</p>
+        <p className="mt-1 flex items-center justify-center gap-1 text-[12px] leading-relaxed text-grey-500">
+          <Lock size={12} /> 메시지와 금액은 {funding.ownerName}님만 볼 수 있어요
         </p>
       </div>
       {mine.length > 0 && (
         <>
-          <p className="mt-6 text-[14px] font-semibold text-grey-600">내가 보낸 마음</p>
-          <ul className="divide-y divide-grey-100">
-            {mine.map((p) => (
-              <FeedItem key={p.id} p={p} showAmount />
-            ))}
-          </ul>
+          <p className="mt-6 text-[13px] font-bold text-grey-600">내가 보낸 엽서</p>
+          <Postcards participants={mine} ownerName={funding.ownerName} showAmount />
         </>
       )}
     </>
   );
 }
 
-function AmountSummary({ participants }: { participants: Participant[] }) {
-  const amounts = participants.map((p) => p.amount);
-  const total = amounts.reduce((a, b) => a + b, 0);
+/** 이 기기에서 보낸 뒤 입금 확인을 기다리는 송금 */
+function PendingNote({ pending }: { pending: MyPendingDeposit[] }) {
+  const total = pending.reduce((s, d) => s + d.amount, 0);
   return (
-    <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-grey-50 p-4 text-center">
-      {[
-        ["총 지급", won(total)],
-        ["평균", won(Math.round(total / amounts.length / 100) * 100)],
-        ["최고", won(Math.max(...amounts))],
-      ].map(([k, v]) => (
-        <div key={k}>
-          <p className="text-[12px] text-grey-500">{k}</p>
-          <p className="mt-0.5 text-[14px] font-bold text-grey-900">{v}</p>
-        </div>
-      ))}
+    <div className="mt-3 flex items-start gap-2 rounded-xl border border-dashed border-ink/40 bg-lime-soft px-3.5 py-2.5 text-[12px] leading-relaxed text-ink">
+      <Clock size={14} className="mt-[2px] shrink-0" />
+      <p>
+        내가 보낸 <b>{won(total)}</b>({pending.map((d) => d.depositCode).join(", ")})은 <b>입금 확인 중</b>이에요. 확인되면 조각에 스탬프가 찍혀요.
+      </p>
     </div>
   );
 }
@@ -388,9 +435,9 @@ function AmountSummary({ participants }: { participants: Participant[] }) {
 
 function ShippingCard({ shipping: s }: { shipping: ShippingAddress }) {
   return (
-    <div className="mt-3 rounded-2xl border border-grey-200 px-4 py-3">
+    <div className="mt-3 rounded-2xl border border-line bg-white px-4 py-3">
       <div className="flex items-center justify-between">
-        <p className="flex items-center gap-1 text-[14px] font-semibold text-grey-800">
+        <p className="flex items-center gap-1 text-[14px] font-bold text-ink">
           <MapPin size={15} /> 선물 받을 배송지
         </p>
         <span className="flex items-center gap-1 text-[12px] text-grey-500">
@@ -418,15 +465,16 @@ function StatusCard({ funding, raised, isOwner, onResolve }: { funding: Funding;
 
   const under = phase === "under";
   return (
-    <div className={`rounded-[20px] p-5 ${under ? "bg-toss-orange-light" : "bg-toss-green-light"}`}>
-      <p className="text-[17px] font-bold text-grey-900">{under ? "선물 기간이 끝났어요" : "선물이 100% 완성됐어요! 🎉"}</p>
+    <div className={`rounded-[20px] border p-5 ${under ? "border-coral/30 bg-coral-soft" : "border-ink bg-lime-soft"}`}>
+      <Eyebrow className={under ? "!text-coral" : "!text-ink"}>{under ? "Time's Up" : "100% Complete"}</Eyebrow>
+      <p className="mt-1 text-[17px] font-extrabold text-ink">{under ? "선물 기간이 끝났어요" : "선물이 100% 완성됐어요! 🎉"}</p>
       <p className="mt-1 text-[14px] leading-relaxed text-grey-700">
         {isOwner
           ? under
-            ? `친구들이 보낸 선물 교환권 ${won(raised)}은 그대로 적립돼 있어요. 남은 차액 ${won(funding.goal - raised)}을 결제해 실물로 받거나, 적립 금액(원가 기준)만큼 모바일 상품권으로 받을 수 있어요.`
+            ? `친구들이 보낸 ${won(raised)}은 그대로 남아 있어요. 남은 차액 ${won(funding.goal - raised)}을 보내 실물로 받거나, 모인 금액(수수료 제외)만큼 모바일 상품권으로 받을 수 있어요.`
             : "배송지를 입력해 접수하면 쇼핑몰 주문을 진행해 드려요."
           : under
-            ? `보내주신 선물 교환권은 기간이 끝나도 취소되지 않고 ${funding.ownerName}님께 그대로 전달돼요. ${funding.ownerName}님이 차액을 결제해 실물로 받거나 모바일 상품권으로 받아요.`
+            ? `보내주신 선물은 기간이 끝나도 ${funding.ownerName}님께 그대로 전달돼요. ${funding.ownerName}님이 차액을 보태 실물로 받거나 모바일 상품권으로 받아요.`
             : `${funding.ownerName}님이 배송지를 입력하면 실물 선물이 발송돼요.`}
       </p>
       {isOwner && (
@@ -440,7 +488,7 @@ function StatusCard({ funding, raised, isOwner, onResolve }: { funding: Funding;
 
 const REASON_TEXT: Record<GiftReason, string> = {
   achieved: "친구들의 선물로 100% 완성",
-  topup: "부족한 차액을 내가 결제",
+  topup: "부족한 차액을 내가 보태서 완성",
 };
 
 function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: FundingGift | FundingVoucher; ownerName: string; isOwner: boolean }) {
@@ -450,9 +498,9 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
   // 친구 시점: 금액은 숨기고 전달 완료만 안내
   if (!isOwner)
     return (
-      <div className="rounded-[20px] bg-toss-green-light p-5 text-center">
+      <div className="rounded-[20px] border border-ink bg-lime-soft p-5 text-center">
         <p className="text-4xl">🎉</p>
-        <p className="mt-2 text-[17px] font-bold text-grey-900">모두의 마음이 {ownerName}님께 선물로 전달됐어요</p>
+        <p className="mt-2 text-[17px] font-extrabold text-ink">모두의 마음이 {ownerName}님께 선물로 전달됐어요</p>
         <p className="mt-1 text-[14px] text-grey-600">선물 배송이 접수됐어요 · 함께해주셔서 고마워요</p>
       </div>
     );
@@ -460,17 +508,13 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
   const steps = ["선물 완성", "배송 접수", "배송 중", "배송 완료"];
 
   return (
-    <div className="overflow-hidden rounded-[20px] border border-grey-200">
-      <div className="bg-toss-blue px-5 pb-5 pt-6 text-white">
-        <div className="flex h-12 w-12 animate-pop items-center justify-center rounded-full bg-white/20">
+    <div className="overflow-hidden rounded-[20px] border border-line bg-white">
+      <div className="bg-ink px-5 pb-5 pt-6 text-white">
+        <div className="flex h-12 w-12 animate-pop items-center justify-center rounded-full bg-lime text-ink">
           <CheckCircle2 size={28} />
         </div>
-        <p className="mt-4 text-[20px] font-bold leading-snug">
-          {r.reason === "achieved" ? "축하해요! 선물이 100% 완성됐어요 🎉" : "선물 받을 준비가 끝났어요"}
-        </p>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-white/85">
-          배송 접수가 끝났어요. {r.product.mall}에서 주문을 진행해 드릴게요.
-        </p>
+        <p className="mt-4 text-[20px] font-extrabold leading-snug">{r.reason === "achieved" ? "축하해요! 선물이 100% 완성됐어요 🎉" : "선물 받을 준비가 끝났어요"}</p>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-white/75">배송 접수가 끝났어요. {r.product.mall}에서 주문을 진행해 드릴게요.</p>
       </div>
 
       <div className="p-5">
@@ -480,11 +524,11 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
             const done = i <= 1;
             return (
               <div key={s} className="relative flex flex-1 flex-col items-center">
-                {i > 0 && <span className={`absolute right-1/2 top-[11px] h-[2px] w-full ${done ? "bg-toss-blue" : "bg-grey-200"}`} />}
-                <span className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full ${done ? "bg-toss-blue text-white" : "bg-grey-200 text-grey-400"}`}>
+                {i > 0 && <span className={`absolute right-1/2 top-[11px] h-[2px] w-full ${done ? "bg-ink" : "bg-grey-200"}`} />}
+                <span className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full ${done ? "bg-lime text-ink ring-1 ring-ink" : "bg-grey-200 text-grey-400"}`}>
                   {done ? <CheckCircle2 size={16} /> : <span className="h-2 w-2 rounded-full bg-white" />}
                 </span>
-                <span className={`mt-1.5 text-[12px] font-medium ${done ? "text-grey-900" : "text-grey-400"}`}>{s}</span>
+                <span className={`mt-1.5 text-[12px] font-semibold ${done ? "text-ink" : "text-grey-400"}`}>{s}</span>
               </div>
             );
           })}
@@ -493,15 +537,15 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
         <div className="mt-5 flex items-center gap-3">
           <ProductThumb product={r.product} size="sm" />
           <div className="min-w-0">
-            <p className="truncate text-[15px] font-semibold text-grey-900">{r.product.name}</p>
+            <p className="truncate text-[15px] font-bold text-ink">{r.product.name}</p>
             <p className="text-[13px] text-grey-500">{REASON_TEXT[r.reason]}</p>
           </div>
         </div>
 
-        <div className="mt-4 flex gap-2.5 rounded-xl bg-grey-50 p-3.5 text-[13px] text-grey-700">
+        <div className="mt-4 flex gap-2.5 rounded-xl bg-canvas p-3.5 text-[13px] text-grey-700">
           <MapPin size={16} className="mt-0.5 shrink-0 text-grey-500" />
           <div>
-            <p className="font-semibold text-grey-900">
+            <p className="font-semibold text-ink">
               {r.address.name} · {r.address.phone}
             </p>
             <p className="mt-0.5">
@@ -511,15 +555,15 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
           </div>
         </div>
 
-        <dl className="mt-4 space-y-2 rounded-xl bg-grey-50 p-3.5 text-[13px]">
-          <PayRow k="친구들이 보낸 선물 교환권" v={won(r.collected)} />
-          {r.extraPaid ? <PayRow k="내가 결제한 차액" v={won(r.extraPaid)} /> : null}
+        <dl className="mt-4 space-y-2 rounded-xl bg-canvas p-3.5 text-[13px]">
+          <PayRow k="친구들이 보낸 선물" v={won(r.collected)} />
+          {r.extraPaid ? <PayRow k="내가 보탠 차액" v={won(r.extraPaid)} /> : null}
           <PayRow k="선물 가격" v={won(r.product.price)} />
-          <PayRow k={`플랫폼 수수료 ${FEE_PERCENT}%`} v={won(feeAmount(r.product.price))} />
+          <PayRow k={`수수료 ${FEE_PERCENT}%`} v={won(feeAmount(r.product.price))} />
         </dl>
 
         <p className="mt-3 flex items-center justify-center gap-1 text-[12px] text-grey-500">
-          <ShieldCheck size={13} /> 적립된 교환권은 현금이 아닌 지정 선물 구매와 수수료에만 쓰여요
+          <ShieldCheck size={13} /> 모인 금액은 현금이 아닌 지정 선물 구매와 수수료에만 쓰여요
         </p>
       </div>
     </div>
@@ -530,26 +574,23 @@ function PayRow({ k, v }: { k: string; v: string }) {
   return (
     <div className="flex justify-between text-grey-600">
       <dt>{k}</dt>
-      <dd className="font-bold text-grey-900">{v}</dd>
+      <dd className="font-bold text-ink">{v}</dd>
     </div>
   );
 }
 
-/** 1순위 선물 완성 후 다음 선물 위시(2탄) 만들기 유도 */
+/** 1순위 선물 완성 후 다음 위시리스트(2탄) 만들기 유도 */
 function NextRoundBanner({ round, onClick }: { round: number; onClick: () => void }) {
   return (
-    <button
-      onClick={onClick}
-      className="mt-3 flex w-full items-center gap-3.5 rounded-[20px] bg-grey-900 p-4 text-left text-white transition active:scale-[0.99]"
-    >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15">
+    <button onClick={onClick} className="mt-3 flex w-full items-center gap-3.5 rounded-[20px] bg-ink p-4 text-left text-white transition active:scale-[0.99]">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime text-ink">
         <Plus size={22} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] text-white/70">친구들이 아직 더 남아있나요?</span>
-        <span className="mt-0.5 block text-[16px] font-bold">다음 선물 위시 만들기 · {round}탄</span>
+        <span className="block text-[13px] text-white/60">친구들이 아직 더 남아있나요?</span>
+        <span className="mt-0.5 block text-[16px] font-extrabold">다음 위시리스트 만들기 · {round}탄</span>
       </span>
-      <ChevronRight size={20} className="shrink-0 text-white/60" />
+      <ChevronRight size={20} className="shrink-0 text-white/50" />
     </button>
   );
 }
@@ -558,24 +599,27 @@ function NextRoundBanner({ round, onClick }: { round: number; onClick: () => voi
 function VoucherCard({ voucher: v, ownerName, isOwner }: { voucher: FundingVoucher; ownerName: string; isOwner: boolean }) {
   if (!isOwner)
     return (
-      <div className="rounded-[20px] bg-toss-blue-light/70 p-5 text-center">
+      <div className="rounded-[20px] border border-ink bg-lime-soft p-5 text-center">
         <p className="text-4xl">🎁</p>
-        <p className="mt-2 text-[17px] font-bold text-grey-900">모두의 마음이 {ownerName}님께 전달됐어요</p>
-        <p className="mt-1 text-[14px] text-grey-600">적립된 선물 교환권을 모바일 상품권으로 받기로 했어요 · 함께해주셔서 고마워요</p>
+        <p className="mt-2 text-[17px] font-extrabold text-ink">모두의 마음이 {ownerName}님께 전달됐어요</p>
+        <p className="mt-1 text-[14px] text-grey-600">모인 선물을 모바일 상품권으로 받기로 했어요 · 함께해주셔서 고마워요</p>
       </div>
     );
   return (
-    <div className="rounded-[20px] border border-grey-200 p-5">
-      <div className="flex items-center gap-2 text-toss-blue">
-        <Smartphone size={20} />
-        <span className="text-[16px] font-bold text-grey-900">모바일 상품권 전환을 신청했어요</span>
+    <div className="rounded-[20px] border border-line bg-white p-5">
+      <div className="flex items-center gap-2">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime text-ink">
+          <Smartphone size={18} />
+        </span>
+        <span className="text-[16px] font-extrabold text-ink">모바일 상품권 전환을 신청했어요</span>
       </div>
-      <dl className="mt-3 space-y-2 rounded-xl bg-grey-50 p-3.5 text-[13px]">
+      <dl className="mt-3 space-y-2 rounded-xl bg-canvas p-3.5 text-[13px]">
         {v.voucherType && <PayRow k="상품권 종류" v={v.voucherType} />}
-        {v.amount !== undefined && <PayRow k="전환 금액 (원가 기준)" v={won(v.amount)} />}
+        {v.amount !== undefined && <PayRow k="전환 금액 (수수료 제외)" v={won(v.amount)} />}
         <PayRow k="신청 일시" v={new Date(v.requestedAt).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })} />
       </dl>
       <p className="mt-3 text-[13px] leading-relaxed text-grey-600">영업일 기준 {VOUCHER_SEND_BUSINESS_DAYS}일 이내 입력하신 휴대폰 번호로 모바일 상품권을 보내드려요.</p>
     </div>
   );
 }
+

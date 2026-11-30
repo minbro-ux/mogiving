@@ -5,7 +5,7 @@ import { isGiftStatus } from "./giftStatus";
 import type { GiftStatus, ShippingAddress } from "./types";
 
 /**
- * 선물 보태기(선물 교환권 적립) 저장소 — 서버 전용.
+ * 선물 조각 적립 저장소 — 서버 전용.
  * Supabase: mogiving_contributions 테이블 + mogiving_shares 누적 컬럼, 저장은 mogiving_contribute() 함수 한 번으로 원자적으로 처리.
  * 환경변수가 없으면 로컬 개발용 JSON 파일(.data/contributions.json)을 쓴다.
  */
@@ -61,6 +61,11 @@ interface ContributionStore {
   contribute(shareId: string, input: { nickname: string; message: string; amount: number }): Promise<ContributeResult>;
   /** 기간이 끝난 미도달 선물에 수령인이 남은 차액을 정확히 채운다 */
   contributeTopup(shareId: string, amount: number): Promise<ContributeResult>;
+  /**
+   * 운영자가 확인한 계좌송금을 남은 금액까지만 반영한다. 마감 전에 보낸 송금을 마감 후에 확인할 수 있으므로 기간은 보지 않고,
+   * 이미 다 채워졌거나 배송 접수·상품권 전환이 끝났으면 funding_closed (Supabase는 mogiving_confirm_deposit 함수가 대신한다)
+   */
+  contributeDeposit(shareId: string, input: { nickname: string; message: string; amount: number }): Promise<ContributeResult>;
   /** ownerKey가 맞으면 닉네임·메시지까지 포함. status는 저장된 상태 그대로 */
   summary(shareId: string, ownerKey?: string): Promise<ContributionSummary | null>;
 }
@@ -108,6 +113,9 @@ function supabaseStore(url: string, serviceKey: string): ContributionStore {
     contribute: (shareId, { nickname, message, amount }) =>
       rpc("mogiving_contribute", { p_share_id: shareId, p_nickname: nickname, p_message: message, p_amount: amount }, { nickname, message }),
     contributeTopup: (shareId, amount) => rpc("mogiving_contribute_topup", { p_share_id: shareId, p_amount: amount }, { nickname: TOPUP_NICKNAME, message: "" }),
+    contributeDeposit: async () => {
+      throw new ContributeError("store_unavailable", "Supabase에서는 mogiving_confirm_deposit()로 입금을 확인한다");
+    },
 
     async summary(shareId, ownerKey) {
       // select=*: 상태 컬럼을 추가하는 마이그레이션 적용 전에도 화면이 깨지지 않게
@@ -190,6 +198,15 @@ function fileStore(): ContributionStore {
         },
         { nickname: TOPUP_NICKNAME, message: "" },
       ),
+    contributeDeposit: (shareId, { nickname, message, amount }) =>
+      append(
+        shareId,
+        (share, goal, collected) => {
+          if (share.voucher || share.deliveryRequestedAt || collected >= goal) throw new ContributeError("funding_closed", "funding_closed");
+          return Math.min(amount, goal - collected);
+        },
+        { nickname, message },
+      ),
     async summary(shareId, ownerKey) {
       const share = (await readJson<Record<string, Share>>(sharesFile, {}))[shareId];
       if (!share) return null;
@@ -226,6 +243,10 @@ export function saveContribution(shareId: string, input: { nickname: string; mes
 
 export function saveTopupContribution(shareId: string, amount: number) {
   return exclusive(() => store.contributeTopup(shareId, amount));
+}
+
+export function saveDepositContribution(shareId: string, input: { nickname: string; message: string; amount: number }) {
+  return exclusive(() => store.contributeDeposit(shareId, input));
 }
 
 export function getContributionSummary(shareId: string, ownerKey?: string) {

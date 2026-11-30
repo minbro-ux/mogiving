@@ -13,7 +13,7 @@ const PHONE_RE = /^[0-9-]{9,20}$/;
 
 /**
  * POST /api/voucher { shareId, key, voucherType, name, phone }
- * 기간 내 미도달 선물의 수령인이 적립된 교환권 금액(원가 기준)을 모바일 상품권으로 전환 신청한다 (CONVERTED_VOUCHER).
+ * 기간 내 미도달 선물의 수령인이 모인 금액(원가 기준)을 모바일 상품권으로 전환 신청한다 (CONVERTED_VOUCHER).
  * 금액은 서버가 적립 금액에서 플랫폼 수수료를 빼서 정한다. 신청이 저장되면 운영자에게 텔레그램으로 알린다.
  */
 export async function POST(req: NextRequest) {

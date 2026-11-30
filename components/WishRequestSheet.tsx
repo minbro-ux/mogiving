@@ -73,7 +73,7 @@ export function WishRequestSheet({ open, onClose, onCopied }: { open: boolean; o
         maxLength={10}
         onChange={(e) => setFriend(e.target.value)}
         placeholder="이름 또는 닉네임"
-        className="h-12 w-full rounded-xl bg-grey-100 px-4 text-[16px] outline-none placeholder:text-grey-400 focus:ring-2 focus:ring-toss-blue"
+        className="h-12 w-full rounded-xl bg-grey-100 px-4 text-[16px] outline-none placeholder:text-grey-400 focus:ring-2 focus:ring-ink"
       />
 
       {/* 보낼 메시지 미리보기 */}
@@ -82,7 +82,7 @@ export function WishRequestSheet({ open, onClose, onCopied }: { open: boolean; o
         <div className="max-w-[88%] rounded-2xl rounded-tl-sm bg-[#FEE500] px-3.5 py-3 text-[14px] leading-relaxed text-[#191919]">
           <p className="whitespace-pre-line">{message}</p>
           <div className="mt-2.5 rounded-xl bg-white p-3">
-            <p className="text-[12px] font-black tracking-[0.1em] text-toss-blue">MOGIVING</p>
+            <p className="text-[12px] font-black tracking-[0.1em] text-ink">MOGIVING</p>
             <p className="mt-0.5 text-[13px] font-semibold text-grey-900">🎁 받고 싶은 선물 링크 남기기</p>
             <p className="mt-0.5 truncate text-[12px] text-grey-500">{link}</p>
           </div>

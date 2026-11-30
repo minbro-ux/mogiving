@@ -1,9 +1,13 @@
+import { CURATED_ITEMS } from "@/data/curatedItems";
 import { goalWithFee } from "./fee";
 import { type FundingPurpose, LEGACY_PURPOSE, presetTitle, purposePreset } from "./purpose";
 import type { Funding, Participant, Product, ShippingAddress } from "./types";
 
-/** 운영자 추천 큐레이션 (구매처 링크 포함) */
-export const PRODUCTS: Product[] = [
+/**
+ * 이전 큐레이션 (2026-11 이전 운영자 추천). 메인 카탈로그에서는 내렸지만,
+ * 이미 만들어진 공유 링크가 같은 상품 정보(사진·옵션)로 복원되도록 조회용으로 남겨 둔다
+ */
+const LEGACY_PRODUCTS: Product[] = [
   {
     id: "p23",
     brand: "STONE ISLAND",
@@ -144,7 +148,8 @@ export const PRODUCTS: Product[] = [
   { id: "p8", brand: "Apple", name: "아이패드 에어 11 M2 Wi-Fi 128GB", price: 899000, emoji: "📱", bg: "#ECEFF8", category: "디지털/가전", mall: "쿠팡", url: "https://www.coupang.com/vp/products/8012230" },
 ].map((p) => ({ ...p, curated: true }));
 
-export const CATEGORIES = ["전체", "주얼리", "패션/의류", "디지털/가전", "뷰티/향수", "리빙/키친"];
+/** 공유 링크 복원용 전체 큐레이션 (메인 카탈로그 15선 + 이전 큐레이션) */
+export const PRODUCTS: Product[] = [...CURATED_ITEMS, ...LEGACY_PRODUCTS];
 
 const DAY = 86_400_000;
 
@@ -152,7 +157,7 @@ export const sumAmount = (ps: Participant[]) => ps.reduce((s, p) => s + p.amount
 
 export function createFunding(
   product: Product,
-  opts: { ownerName: string; title?: string; message?: string; purpose?: FundingPurpose; days?: number; round?: number; option?: string; shipping?: ShippingAddress },
+  opts: { ownerName: string; title?: string; message?: string; purpose?: FundingPurpose; days?: number; deadline?: number; round?: number; option?: string; shipping?: ShippingAddress },
 ): Funding {
   const round = opts.round ?? 1;
   const option = opts.option?.trim();
@@ -167,7 +172,8 @@ export function createFunding(
     ownerName: opts.ownerName.trim(),
     ownerMessage: opts.message?.trim() || purposePreset(LEGACY_PURPOSE).message,
     ...(opts.purpose ? { purpose: opts.purpose } : {}),
-    deadline: Date.now() + (opts.days ?? 7) * DAY,
+    // deadline(생일·목표일 마감 시각)이 있으면 그대로, 없으면 오늘부터 days일
+    deadline: opts.deadline ?? Date.now() + (opts.days ?? 7) * DAY,
     participants: [],
     phase: "active",
     round,

@@ -141,7 +141,7 @@ export function LinkImportSheet({
     >
       <FormField label="상품 링크" hint={parsedUrl && <span className="text-[12px] text-grey-500">{parsedUrl.mall ?? "기타 쇼핑몰"}</span>}>
         <input value={url} inputMode="url" onChange={(e) => setUrl(e.target.value)} placeholder="https://" className={`${inputClass} !text-[15px]`} />
-        {!parsedUrl && <p className="mt-1.5 text-[13px] text-toss-red">올바른 상품 링크를 입력해주세요</p>}
+        {!parsedUrl && <p className="mt-1.5 text-[13px] text-coral">올바른 상품 링크를 입력해주세요</p>}
       </FormField>
 
       <FormField label="상품명" hint={nameLoading && <Loader2 size={14} className="animate-spin text-grey-400" aria-label="상품명 불러오는 중" />}>
@@ -218,7 +218,7 @@ function PhotoUpload({ product, onChange, notice, onNotice }: { product: Product
         <button
           type="button"
           onClick={pick}
-          className="flex w-full flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-dashed border-grey-200 bg-grey-50 px-4 py-7 text-center transition active:bg-grey-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-toss-blue"
+          className="flex w-full flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-dashed border-grey-200 bg-grey-50 px-4 py-7 text-center transition active:bg-grey-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           <Camera size={24} className="text-grey-400" />
           <span className="text-[15px] font-semibold text-grey-800">상품 화면 캡처 업로드</span>
@@ -229,7 +229,7 @@ function PhotoUpload({ product, onChange, notice, onNotice }: { product: Product
       {/* capture 속성을 넣지 않아야 모바일에서 카메라가 아닌 사진 보관함/갤러리가 바로 열린다 */}
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
       {notice && (
-        <p role="status" className={`mt-2 text-[13px] ${notice.ok ? "text-toss-green" : "text-toss-red"}`}>
+        <p role="status" className={`mt-2 text-[13px] ${notice.ok ? "text-ink" : "text-coral"}`}>
           {notice.text}
         </p>
       )}

@@ -5,8 +5,8 @@ import path from "node:path";
 import { after, before, describe, it } from "node:test";
 
 /**
- * 즉시 확정형 공동 선물(선물 교환권) 모델 — 로컬 파일 저장소로 확인한다 (토스·Supabase 없이).
- * 결제 승인 뒤 반영(saveContribution)과 상태 전환, 차액 결제, 모바일 상품권 전환을 본다
+ * 공동 선물 상태와 계좌송금 — 로컬 파일 저장소로 확인한다 (Supabase 없이).
+ * 조각 반영(saveContribution)과 상태 전환, 차액 송금, 모바일 상품권 전환, 입금 코드 발급·확인을 본다
  */
 describe("공동 선물 상태와 수령 방식", () => {
   let dir = "";
@@ -129,19 +129,71 @@ describe("공동 선물 상태와 수령 방식", () => {
     assert.deepEqual(await mods.share.convertShareVoucher(id, { type: "스타벅스 e카드", name: "민수", phone: "010-1234-5678" }), { result: "unavailable" });
   });
 
-  it("결제 확정(finalize): 차액 결제 주문은 completedNow를 한 번만 돌려준다", async () => {
-    const { id } = await newGift(1_000);
-    await mods.contrib.saveContribution(id, { nickname: "a", message: "", amount: 1_000 });
+  it("계좌송금: 입금 코드 발급 → 송금 완료(pending) → 입금 확인 시에만 조각에 반영", async () => {
+    const { id } = await newGift(10_000);
+    const order = await mods.payment.createDepositOrder({ shareId: id, kind: "gift", nickname: "지수", message: "생일 축하해! 🎂", amount: 3_000 }, "민수");
+    assert.match(order.depositCode, /^민수\d{3}$/);
+    assert.equal(order.status, "issued");
+
+    const submitted = await mods.payment.submitDepositOrder(order.orderId);
+    assert.equal(submitted?.status, "pending");
+    assert.equal((await mods.payment.fundingAvailability(id))?.collected, 0, "입금 확인 전에는 반영되지 않는다");
+    const waiting = await mods.payment.listDepositOrders(["issued", "pending"], 50);
+    assert.ok(waiting.some((o) => o.orderId === order.orderId && o.depositCode === order.depositCode && o.recipient === "민수"));
+
+    const r = await mods.payment.confirmDepositOrder(order.orderId);
+    assert.equal(r.recordedAmount, 3_000);
+    assert.equal(r.refundAmount, 0);
+    assert.equal(r.already, false);
+    assert.equal((await mods.payment.fundingAvailability(id))?.collected, 3_000);
+    const again = await mods.payment.confirmDepositOrder(order.orderId);
+    assert.equal(again.already, true, "두 번 눌러도 한 번만 반영");
+    assert.equal((await mods.payment.fundingAvailability(id))?.collected, 3_000);
+  });
+
+  it("계좌송금: 마감 뒤 확인해도 반영되고, 이미 다 채워졌으면 넘친 금액은 반환 대상으로 남는다", async () => {
+    const { id } = await newGift(10_000);
+    const a = await mods.payment.createDepositOrder({ shareId: id, kind: "gift", nickname: "a", message: "", amount: 8_000 }, "민수");
+    const b = await mods.payment.createDepositOrder({ shareId: id, kind: "gift", nickname: "b", message: "", amount: 5_000 }, "민수");
+    assert.notEqual(a.depositCode, b.depositCode, "확인 대기 중인 코드는 겹치지 않는다");
     await expire(id);
-    await mods.payment.createPaymentOrder({ orderId: "mg_topup_1", shareId: id, kind: "topup", nickname: mods.contrib.TOPUP_NICKNAME, message: "", amount: 100 });
-    await mods.payment.markOrderApproved("mg_topup_1", "pk_1");
-    const r1 = await mods.payment.finalizePayment("mg_topup_1", "pk_1");
-    assert.equal(r1.kind, "topup");
-    assert.equal(r1.recordedAmount, 100);
-    assert.equal(r1.refundAmount, 0);
-    assert.equal(r1.completedNow, true);
-    const r2 = await mods.payment.finalizePayment("mg_topup_1", "pk_1");
-    assert.equal(r2.completedNow, false, "재시도에는 알림 없음");
+    const ra = await mods.payment.confirmDepositOrder(a.orderId);
+    assert.equal(ra.recordedAmount, 8_000, "마감 전에 보낸 송금은 마감 후 확인해도 반영");
+    const rb = await mods.payment.confirmDepositOrder(b.orderId);
+    assert.equal(rb.recordedAmount, 2_500, "남은 금액까지만");
+    assert.equal(rb.refundAmount, 2_500);
+    assert.equal(rb.completedNow, true);
+    const refunds = await mods.payment.listRefundAttention(50);
+    assert.ok(refunds.some((x) => x.orderId === b.orderId && x.refundAmount === 2_500));
+    await mods.payment.markRefundDone(b.orderId);
+    assert.ok(!(await mods.payment.listRefundAttention(50)).some((x) => x.orderId === b.orderId));
+  });
+
+  it("계좌송금: 취소한 주문은 확인할 수 없다", async () => {
+    const { id } = await newGift(10_000);
+    const o = await mods.payment.createDepositOrder({ shareId: id, kind: "gift", nickname: "a", message: "", amount: 1_000 }, "민수");
+    await mods.payment.cancelDepositOrder(o.orderId);
+    await assert.rejects(mods.payment.confirmDepositOrder(o.orderId), (e: { code?: string }) => e.code === "order_closed");
+  });
+});
+
+describe("입금 코드", () => {
+  it("이름 앞 2~3글자 + 숫자 3자리, 항상 6자 이내", async () => {
+    const { makeDepositCode, depositPrefix, isDepositCode } = await import("@/lib/depositCode");
+    assert.equal(makeDepositCode("예진", () => 0.302), "예진371");
+    assert.equal(depositPrefix("김예진"), "김예진");
+    assert.equal(depositPrefix("남궁민수"), "남궁민");
+    assert.equal(depositPrefix("Samantha"), "Sam");
+    assert.equal(depositPrefix("🎂 예 진!"), "예진");
+    assert.equal(depositPrefix("!!!"), "모기");
+    for (const name of ["예진", "김예진", "남궁민수", "Samantha", "a", "", "😀😀"]) {
+      for (const r of [0, 0.5, 0.999999]) {
+        const code = makeDepositCode(name, () => r);
+        assert.ok(Array.from(code).length <= 6, code);
+        assert.ok(isDepositCode(code), code);
+        assert.match(code, /\d{3}$/);
+      }
+    }
   });
 });
 
@@ -209,7 +261,7 @@ describe("텔레그램 알림", () => {
       topupAmount: 10_000,
       shipping: { name: "민수", phone: "010-1111-2222", zonecode: "12345", address: "서울시", detail: "101호" },
     });
-    for (const s of ["[🎉 선물 100% 완성 / 실물 발주 요망]", "에어팟", "210,000원", "차액 결제 10,000원", "민수 / 010-1111-2222", "(12345) 서울시 101호", "https://example.com/p"]) assert.ok(done.includes(s), s);
+    for (const s of ["[🎉 선물 100% 완성 / 실물 발주 요망]", "에어팟", "210,000원", "차액 송금 10,000원", "민수 / 010-1111-2222", "(12345) 서울시 101호", "https://example.com/p"]) assert.ok(done.includes(s), s);
     const v = t.voucherRequestedMessage({ shareId: "abcdefg", productName: "에어팟", name: "민수", phone: "010-1111-2222", amount: 4_000, collected: 4_200, voucherType: "스타벅스 e카드" });
     for (const s of ["[🎁 모바일 상품권 전환 신청]", "민수 / 010-1111-2222", "4,000원", "스타벅스 e카드"]) assert.ok(v.includes(s), s);
     const c = t.giftCreatedMessage({ shareId: "abcdefg", ownerName: "민수", productName: "에어팟", goal: 210_000, deadline: Date.now() });

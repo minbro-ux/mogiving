@@ -9,7 +9,7 @@ import { Toast } from "@/components/ui";
 import { sumAmount } from "@/lib/mock";
 import { recallUploadedImage, rememberUploadedImage, uploadImage } from "@/lib/image";
 import { applySummary, fetchContributionSummary, recallMyContributions, requestDelivery, requestVoucher } from "@/lib/contribute";
-import { startTopupPayment, startTossPayment } from "@/lib/payment";
+import { type DepositPrepareResult, type DepositTicket, type MyPendingDeposit, prepareDeposit, prepareTopupDeposit, recallMyDeposits, rememberMyDeposit, settleMyDeposits, submitDeposit } from "@/lib/deposit";
 import type { VoucherType } from "@/lib/policy";
 import { type ShortLink, fundingShareUrl, recallOwnerKey, registerShortLink, shareFunding, shortShareUrl, toStoredPayload } from "@/lib/share";
 import type { Funding, Phase, Resolution, ShippingAddress } from "@/lib/types";
@@ -38,6 +38,8 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
   const sharedVisit = !!initialFunding && initialRole === "friend" && !restoredKey;
   const [sheet, setSheet] = useState<Sheet>(null);
   const [toast, setToast] = useState<string | null>(null);
+  /** 이 기기에서 보낸 뒤 입금 확인을 기다리는 송금 */
+  const [myPending, setMyPending] = useState<MyPendingDeposit[]>([]);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const showToast = useCallback((msg: string) => {
@@ -137,15 +139,29 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
     window.scrollTo(0, 0);
   };
 
+  const currentShareId = () => (funding && shortLink?.fundingId === funding.id ? shortLink.id : null);
+
   /**
-   * 선물 보태기 결제: 주문 생성 → 토스페이먼츠 결제창.
-   * 선물 교환권 발행은 결제창에서 돌아온 /pay/success의 서버 승인에서 일어난다. 저장할 곳(짧은 공유 링크)이 없으면 결제를 시작하지 않는다.
+   * 선물하기 2단계: 주문 저장 + 고유 입금 코드 발급. 저장할 곳(짧은 공유 링크)이 없으면 시작하지 않는다.
+   * 조각 반영은 운영자가 통장 입금을 확인할 때(/admin) 일어난다
    */
-  const startPayment = async (p: { nickname: string; message: string; amount: number }) => {
-    if (!funding || funding.phase !== "active") return { status: "error", message: "이미 완성되었거나 기간이 끝난 선물이에요" } as const;
-    const shareId = shortLink?.fundingId === funding.id ? shortLink.id : null;
-    if (!shareId) return { status: "error", message: "선물 링크를 준비하고 있어요. 잠시 후 다시 시도해 주세요" } as const;
-    return startTossPayment(shareId, p);
+  const prepareGift = async (p: { nickname: string; message: string; amount: number }): Promise<DepositPrepareResult> => {
+    if (!funding || funding.phase !== "active") return { ok: false, message: "이미 다 모였거나 기간이 끝난 선물이에요" };
+    const shareId = currentShareId();
+    if (!shareId) return { ok: false, message: "선물 링크를 준비하고 있어요. 잠시 후 다시 시도해 주세요" };
+    return prepareDeposit(shareId, p);
+  };
+
+  /** [송금 완료했어요] → 입금 확인 대기. 내 화면에는 입금 확인 중으로 기억해 둔다 */
+  const submitGift = async (ticket: DepositTicket, draft: { nickname: string; message: string }) => {
+    const r = await submitDeposit(ticket.orderId);
+    if (!r.ok) return r;
+    const shareId = currentShareId();
+    if (shareId) {
+      rememberMyDeposit(shareId, { orderId: ticket.orderId, depositCode: ticket.depositCode, amount: ticket.amount, ...draft, submittedAt: Date.now() });
+      setMyPending(recallMyDeposits(shareId));
+    }
+    return { ok: true } as const;
   };
 
   /* ------------------------- DB 최신 데이터로 동기화 ------------------------- */
@@ -158,6 +174,8 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
       if (document.visibilityState === "hidden") return;
       const summary = await fetchContributionSummary(syncShareId, shortLinkRef.current?.key ?? restoredKeyRef.current);
       if (cancelled || !summary) return;
+      // 입금이 확인된 내 송금은 '내가 보낸 엽서'로 옮기고, 남은 것만 입금 확인 중으로 보여준다
+      setMyPending(settleMyDeposits(syncShareId, summary.contributions));
       const fundingId = currentFundingId.current;
       setFunding((f) => (f && f.id === fundingId ? applySummary(f, summary, recallMyContributions(syncShareId)) : f));
     };
@@ -201,11 +219,11 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
     return link && key ? { id: link.id, key } : null;
   };
 
-  /** A. 차액 결제하고 실물 받기: 남은 차액 결제창을 연다 */
-  const startTopup = async () => {
+  /** A. 차액 보내고 실물 받기: 남은 차액의 입금 코드를 발급한다 */
+  const startTopup = async (): Promise<DepositPrepareResult> => {
     const link = ownerLink();
-    if (!link) return { status: "error", message: "이 선물을 만든 기기에서만 결제할 수 있어요" } as const;
-    return startTopupPayment(link.id, link.key);
+    if (!link) return { ok: false, message: "이 선물을 만든 기기에서만 진행할 수 있어요" };
+    return prepareTopupDeposit(link.id, link.key);
   };
 
   /** B. 모바일 상품권으로 받기: 서버에 저장돼야 운영자가 발송할 수 있으므로 저장에 성공했을 때만 완료로 표시한다 */
@@ -225,7 +243,7 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
   /* -------------------------------- render -------------------------------- */
 
   return (
-    <main className="relative mx-auto w-full max-w-[430px] flex-1 bg-white shadow-[0_0_40px_rgba(0,0,0,0.06)]">
+    <main className="relative mx-auto w-full max-w-[430px] flex-1 bg-canvas shadow-[0_0_40px_rgba(0,0,0,0.06)]">
       {screen === "shop" || !funding ? (
         <ShopScreen onCreate={handleCreate} onBack={funding ? () => setScreen("funding") : undefined} onToast={showToast} />
       ) : (
@@ -234,6 +252,7 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
             funding={funding}
             // 공유받은 공동 선물은 항상 친구 시점 (방문자가 직접 만든 공동 선물은 본인 시점)
             role={sharedVisit && funding.id === initialFunding?.id ? "friend" : role}
+            myPending={myPending}
             onRoleChange={
               sharedVisit
                 ? undefined
@@ -252,7 +271,7 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
             onToast={showToast}
             onCreateNext={(f) => {
               handleCreate(f);
-              showToast(`${f.round}탄 선물 위시를 만들었어요`);
+              showToast(`${f.round}탄 위시리스트를 만들었어요`);
             }}
           />
           <ParticipateSheet
@@ -260,9 +279,11 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
             funding={funding}
             remaining={Math.max(0, funding.goal - raised)}
             onClose={() => setSheet(null)}
-            onPay={startPayment}
+            onPrepare={prepareGift}
+            onSubmit={submitGift}
+            onToast={showToast}
           />
-          <ShareSheet open={sheet === "share"} link={shareUrl} onClose={() => setSheet(null)} onShare={share} onCopied={() => showToast("링크를 복사했어요")} />
+          <ShareSheet open={sheet === "share"} link={shareUrl} funding={funding} onClose={() => setSheet(null)} onShare={share} onCopied={() => showToast("링크를 복사했어요")} />
           {needsChoice(funding.phase) && (
             <ResolutionSheet
               open={sheet === "resolve"}
@@ -271,6 +292,8 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
               onClose={() => setSheet(null)}
               onResolve={resolve}
               onTopup={startTopup}
+              onSubmitTopup={(t) => submitDeposit(t.orderId)}
+              onToast={showToast}
               onRequestVoucher={submitVoucher}
               onRequestDelivery={submitDelivery}
             />
