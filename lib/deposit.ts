@@ -7,10 +7,12 @@
 
 import { recallMyContributions, rememberMyContribution } from "./contribute";
 import type { StoredContribution } from "./contributionStore";
+import { MAX_GIFT_AMOUNT } from "./policy";
 
 const ERRORS: Record<string, string> = {
   funding_closed: "이미 다 모였거나 기간이 끝난 선물이에요. 화면을 새로고침해 주세요",
   amount_over_remaining: "그사이 남은 금액이 줄었어요. 화면을 새로고침한 뒤 다시 골라 주세요",
+  amount_over_limit: `안전한 이용을 위해 한 번에 최대 ${MAX_GIFT_AMOUNT.toLocaleString("ko-KR")}원까지 보낼 수 있어요`,
   amount_leaves_too_little: "보낸 뒤 100원 미만이 남지 않게 금액을 조금 바꿔 주세요",
   share_not_found: "선물 정보를 찾을 수 없어요",
   invalid_amount: "보낼 금액을 다시 확인해 주세요",

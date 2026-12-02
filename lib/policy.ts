@@ -41,13 +41,24 @@ export const maxDeadline = (now = Date.now()) => now + (Math.max(...FUNDING_PERI
 export const MIN_AMOUNT = 1000;
 /** 마지막 남은 금액을 채울 때의 최소 금액 */
 export const MIN_LAST_AMOUNT = 100;
+/** 친구 한 명이 한 번에 보낼 수 있는 최대 금액 (청소년 과도 지출 방지). 수령인 차액 송금에는 적용하지 않는다 */
+export const MAX_GIFT_AMOUNT = 50_000;
+
+/** 청소년 이용 안내. 위시리스트 만들기·선물하기 화면의 필수 확인과 약관에 같은 문장을 쓴다 */
+export const AGE_NOTICE = "만 14세 이상만 이용 가능하며, 미성년자는 본인 용돈 범위 내에서 이용합니다.";
+
+/** [부적절한 선물 신고하기] 사유. 약관 제11조의2와 신고 API가 같은 목록을 쓴다 */
+export const REPORT_REASONS = ["선물을 강요하거나 압박해요", "만 14세 미만이 만든 것 같아요", "허위·사기 상품이 의심돼요", "불쾌한 메시지·사진이 있어요", "기타"] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export const isReportReason = (v: unknown): v is ReportReason => typeof v === "string" && (REPORT_REASONS as readonly string[]).includes(v);
 
 /**
  * 이 금액으로 참여할 수 있는지. 문제가 없으면 null.
  * 남은 금액이 1,000원 미만이어도 그 금액 그대로 결제해 100%를 채울 수 있어야 하고,
  * 보낸 뒤 100원 미만이 남으면 선물을 완성하기 어려우므로 막는다
  */
-export function amountProblem(amount: number, remaining: number): "too_small" | "leaves_too_little" | null {
+export function amountProblem(amount: number, remaining: number): "too_small" | "too_large" | "leaves_too_little" | null {
+  if (amount > MAX_GIFT_AMOUNT) return "too_large";
   if (amount < MIN_AMOUNT && !(amount === remaining && amount >= MIN_LAST_AMOUNT)) return "too_small";
   const rest = remaining - amount;
   return rest > 0 && rest < MIN_LAST_AMOUNT ? "leaves_too_little" : null;

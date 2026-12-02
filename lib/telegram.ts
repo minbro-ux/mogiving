@@ -128,3 +128,13 @@ export function depositSubmittedMessage(a: { shareId: string; depositCode: strin
     `선물 페이지: ${giftUrl(a.shareId)}`,
   ].join("\n");
 }
+
+export function giftReportedMessage(a: { shareId: string; reason: string; detail: string }) {
+  return [
+    "[🚨 부적절한 선물 신고 / 확인 요망]",
+    `사유: ${a.reason}`,
+    ...(a.detail ? [`내용: ${a.detail}`] : []),
+    `선물 페이지: ${giftUrl(a.shareId)}`,
+    "확인되면 선물을 중단하고 입금된 금액은 각 원송금자에게 돌려주세요 (약관 제11조의2).",
+  ].join("\n");
+}

@@ -7,6 +7,7 @@ import { FEE_PERCENT } from "@/lib/fee";
 import { clipboardImage, readImage } from "@/lib/image";
 import { createFunding } from "@/lib/mock";
 import type { Funding, Product } from "@/lib/types";
+import { AgeConsent } from "./AgeConsent";
 import { EMPTY_SHIPPING, FeeSummary, FormField, OptionSuggestField, OwnerNameField, PeriodPicker, PriceAccuracyNotice, PriceInput, PurposeFields, optionReady, SafetyNote, ShippingFields, inputClass, purposeDraft, purposeText, shippingStatus, toShipping } from "./FundingForm";
 import { BottomSheet, Button, ProductThumb } from "./ui";
 
@@ -71,6 +72,7 @@ export function LinkImportSheet({
   const [url, setUrl] = useState(link?.url ?? "");
   const [nameLoading, setNameLoading] = useState(false);
   const [ownerName, setOwnerName] = useState(initialOwnerName);
+  const [agreed, setAgreed] = useState(false);
   const [days, setDays] = useState(7);
   const [option, setOption] = useState("");
   const [shipping, setShipping] = useState(EMPTY_SHIPPING);
@@ -119,12 +121,12 @@ export function LinkImportSheet({
 
   if (!link || !draft) return null;
 
-  const valid = !!ownerName.trim() && draft.name.trim().length > 1 && draft.price >= 1000 && !!parsedUrl && (!option.trim() || optionReady(option, draft.options, true)) && shippingStatus(shipping) !== "partial";
+  const valid = !!ownerName.trim() && draft.name.trim().length > 1 && draft.price >= 1000 && !!parsedUrl && (!option.trim() || optionReady(option, draft.options, true)) && shippingStatus(shipping) !== "partial" && agreed;
   const set = (patch: Partial<Product>) => setDraft({ ...draft, ...patch });
   const mall = parsedUrl?.mall ?? draft.mall;
 
   const create = () => {
-    if (!parsedUrl) return;
+    if (!parsedUrl || !agreed) return;
     onCreate(createFunding({ ...draft, url: parsedUrl.url, mall, brand: draft.brand || mall }, { ...purposeText(purpose, round), ownerName, days, round, option, shipping: toShipping(shipping) }));
   };
 
@@ -170,6 +172,7 @@ export function LinkImportSheet({
       <PeriodPicker value={days} onChange={setDays} />
       <ShippingFields value={shipping} onChange={setShipping} />
       <SafetyNote />
+      <AgeConsent checked={agreed} onChange={setAgreed} className="mb-2 mt-3" />
     </BottomSheet>
   );
 }

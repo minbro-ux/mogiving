@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Ol, PolicyBlock, Section, Ul } from "@/components/LegalPage";
 import { COMPANY, POLICY_EFFECTIVE_DATE } from "@/lib/company";
 import { FEE_PERCENT } from "@/lib/fee";
-import { DEPOSIT_NOTICE, FUNDING_PERIOD_DAYS, MIN_AMOUNT, REFUND_CLAUSES, UNDER_GOAL_NOTICE, VOUCHER_SEND_BUSINESS_DAYS, VOUCHER_TYPES } from "@/lib/policy";
+import { AGE_NOTICE, DEPOSIT_NOTICE, FUNDING_PERIOD_DAYS, MAX_GIFT_AMOUNT, MIN_AMOUNT, REFUND_CLAUSES, UNDER_GOAL_NOTICE, VOUCHER_SEND_BUSINESS_DAYS, VOUCHER_TYPES } from "@/lib/policy";
 
 const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
@@ -74,7 +74,7 @@ export function TermsContent() {
 
       <Section title="제7조 (선물하기와 계좌송금)">
         <Ol>
-          <li>참여자는 {won(MIN_AMOUNT)} 이상 남은 금액 이하로 선물할 수 있어요. 남은 금액이 {won(MIN_AMOUNT)}보다 적으면 남은 금액 그대로 보낼 수 있어요.</li>
+          <li>참여자는 {won(MIN_AMOUNT)} 이상, 남은 금액과 1회 최대 금액({won(MAX_GIFT_AMOUNT)}) 중 적은 금액 이하로 선물할 수 있어요. 남은 금액이 {won(MIN_AMOUNT)}보다 적으면 남은 금액 그대로 보낼 수 있어요. 1회 최대 금액은 청소년의 과도한 지출을 막기 위한 것이며, 받는 사람이 기간 종료 후 남은 차액을 보내는 경우에는 적용하지 않아요.</li>
           <li>선물하기는 회사가 안내한 계좌로 송금하는 방식이며, 참여자는 송금할 때 받는 분 통장 표시에 발급된 입금 코드를 적어야 해요. 회사가 입금을 확인하면 그 금액이 공동 선물의 조각으로 반영돼요.</li>
           <li>여러 사람이 동시에 보내 선물 총액을 넘은 금액, 선물이 이미 완성되었거나 수령 방식이 정해진 뒤 확인된 송금은 반영하지 않고 보낸 계좌로 전액 돌려드려요.</li>
           <li>참여자의 닉네임, 메시지, 송금 금액은 수령인에게만 보이며, 다른 참여자에게는 참여 인원수만 표시돼요.</li>
@@ -129,6 +129,17 @@ export function TermsContent() {
           <li>서비스의 정상적인 운영을 방해하는 행위</li>
         </Ul>
         <p>회사는 위 행위가 확인되면 해당 공동 선물이나 송금 반영을 중단하거나 취소할 수 있어요.</p>
+      </Section>
+
+      <Section id="youth" title="제11조의2 (청소년 이용과 부적절한 모금 신고)">
+        <Ol>
+          <li>서비스는 만 14세 이상만 이용할 수 있어요. 공동 선물을 만들거나 선물을 보내는 이용자는 &ldquo;{AGE_NOTICE}&rdquo;라는 안내를 확인하고 동의해야 해요.</li>
+          <li>만 19세 미만 미성년자는 본인이 자유롭게 쓸 수 있는 용돈 범위 안에서만 선물을 보내야 하며, 그 범위를 넘는 금액을 보내서는 안 돼요.</li>
+          <li>누구든지 다른 사람에게 선물하기를 강요·압박하거나, 만 14세 미만 아동을 대상으로 하거나, 그 밖에 부적절한 방법으로 모금해서는 안 돼요.</li>
+          <li>이용자는 공동 선물 페이지 하단의 [부적절한 선물 신고하기]로 제3항에 해당하는 공동 선물을 신고할 수 있어요. 회사는 신고를 받으면 지체 없이 사실을 확인해요.</li>
+          <li>강요·부적절한 모금이 확인되면 회사는 해당 공동 선물을 중단하고 그 공동 선물을 만든 이용자의 서비스 이용을 제한할 수 있어요. 이미 입금된 금액은 수령인에게 지급하지 않고 각 원송금자에게 전액 돌려드려요.</li>
+          <li>만 14세 미만 이용자가 만든 공동 선물이나 보낸 송금이 확인된 경우에도 제5항과 같이 처리해요.</li>
+        </Ol>
       </Section>
 
       <Section title="제12조 (회사의 의무)">

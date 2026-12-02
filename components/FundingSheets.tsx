@@ -5,9 +5,10 @@ import { ArrowLeft, Check, Clock, Copy, Link2, Lock, MessageCircle, Minus, Plus,
 import type { DepositPrepareResult, DepositTicket } from "@/lib/deposit";
 import { shortWon, won } from "@/lib/format";
 import { pieceInfo, piecesAmount } from "@/lib/pieces";
-import { amountProblem } from "@/lib/policy";
+import { MAX_GIFT_AMOUNT, amountProblem } from "@/lib/policy";
 import { copyText } from "@/lib/share";
 import type { Funding } from "@/lib/types";
+import { AgeConsent } from "./AgeConsent";
 import { GiftNotice } from "./GiftNotice";
 import { TransferPanel } from "./TransferPanel";
 import { BottomSheet, Button, PieceGrid, ProductThumb, Segmented, Spinner } from "./ui";
@@ -53,6 +54,7 @@ export function ParticipateSheet({
   const [freeAmount, setFreeAmount] = useState(0);
   const [nickname, setNickname] = useState("");
   const [message, setMessage] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [ticket, setTicket] = useState<DepositTicket | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
@@ -64,6 +66,7 @@ export function ParticipateSheet({
       setFreeAmount(0);
       setNickname("");
       setMessage("");
+      setAgreed(false);
       setError(null);
       setTicket(null);
       setDraft(null);
@@ -71,14 +74,22 @@ export function ParticipateSheet({
   }, [open]);
 
   const pieces = pieceInfo(funding.goal, funding.goal - remaining, funding.product.pieceUnit);
-  const amount = mode === "piece" ? piecesAmount(count, pieces.unit, remaining) : freeAmount;
+  /** 1회 최대 금액(MAX_GIFT_AMOUNT) 안에서 고를 수 있는 조각 수. 1조각이 한도를 넘으면 0 → 금액 직접 입력만 가능 */
+  let maxCount = 0;
+  while (maxCount < pieces.remaining && piecesAmount(maxCount + 1, pieces.unit, remaining) <= MAX_GIFT_AMOUNT) maxCount++;
+  const pieceOk = maxCount >= 1;
+  const effMode = pieceOk ? mode : "free";
+  const pieceCount = Math.min(count, maxCount);
+  /** 직접 입력할 수 있는 최대 금액 */
+  const freeMax = Math.min(remaining, MAX_GIFT_AMOUNT);
+  const amount = effMode === "piece" ? piecesAmount(pieceCount, pieces.unit, remaining) : freeAmount;
   const problem = amountProblem(amount, remaining);
-  const valid = !problem && !!nickname.trim() && !!message.trim();
+  const valid = !problem && !!nickname.trim() && !!message.trim() && agreed;
 
   const next = async () => {
     setError(null);
     // 같은 내용으로 다시 넘어오면(2단계에서 '이전' 후 그대로) 이미 받은 입금 코드를 그대로 쓴다
-    const d: Draft = { nickname: nickname.trim(), message: message.trim(), amount, pieces: mode === "piece" ? count : null };
+    const d: Draft = { nickname: nickname.trim(), message: message.trim(), amount, pieces: effMode === "piece" ? pieceCount : null };
     if (ticket && draft && draft.nickname === d.nickname && draft.message === d.message && draft.amount === d.amount) return setStep("transfer");
     setStep("issuing");
     const r = await onPrepare({ nickname: d.nickname, message: d.message, amount: d.amount });
@@ -178,7 +189,6 @@ export function ParticipateSheet({
     );
 
   /* --------------------------------- 1단계: 금액·메시지 --------------------------------- */
-  const maxCount = pieces.remaining;
 
   return (
     <BottomSheet
@@ -189,7 +199,7 @@ export function ParticipateSheet({
       description={`총 ${pieces.total}조각 중 ${pieces.remaining}조각 남았어요`}
       footer={
         <Button onClick={next} disabled={!valid}>
-          {mode === "piece" ? `${count}조각 · ${won(amount)} 선물하기` : amount > 0 ? `${won(amount)} 선물하기` : "선물하기"}
+          {effMode === "piece" ? `${pieceCount}조각 · ${won(amount)} 선물하기` : amount > 0 ? `${won(amount)} 선물하기` : "선물하기"}
         </Button>
       }
     >
@@ -201,16 +211,19 @@ export function ParticipateSheet({
 
       <div className="mt-5">
         <Segmented
-          value={mode}
-          onChange={setMode}
+          value={effMode}
+          onChange={(m) => pieceOk && setMode(m)}
           options={[
             { value: "piece", label: "🧩 조각으로 선물" },
             { value: "free", label: "✏️ 금액 직접 입력" },
           ]}
         />
       </div>
+      <p className="mt-2 text-[12px] text-grey-500">
+        {pieceOk ? `안전한 이용을 위해 한 번에 최대 ${won(MAX_GIFT_AMOUNT)}까지 보낼 수 있어요` : `1조각이 1회 최대 금액(${won(MAX_GIFT_AMOUNT)})보다 커서 금액을 직접 입력해 보내 주세요`}
+      </p>
 
-      {mode === "piece" ? (
+      {effMode === "piece" ? (
         <>
           <div className="mt-4 rounded-2xl border border-line bg-canvas p-4">
             <div className="mb-3 flex items-center justify-between">
@@ -220,35 +233,35 @@ export function ParticipateSheet({
                 채워진 조각 {pieces.filled}
               </span>
             </div>
-            <PieceGrid total={pieces.total} filled={pieces.filled} selected={count} />
+            <PieceGrid total={pieces.total} filled={pieces.filled} selected={pieceCount} />
           </div>
 
           <div className="mt-5 flex items-center justify-between">
             <div>
               <p className="text-[13px] font-semibold text-grey-500">선물할 조각</p>
               <p className="mt-0.5 font-display text-[28px] font-black tracking-[-0.02em] text-ink">
-                {count} <span className="text-[15px] font-extrabold">PIECE{count > 1 ? "S" : ""}</span>
+                {pieceCount} <span className="text-[15px] font-extrabold">PIECE{pieceCount > 1 ? "S" : ""}</span>
                 <span className="ml-2 font-sans text-[16px] font-bold text-grey-600">{won(amount)}</span>
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <StepButton label="조각 빼기" disabled={count <= 1} onClick={() => setCount((c) => Math.max(1, c - 1))}>
+              <StepButton label="조각 빼기" disabled={pieceCount <= 1} onClick={() => setCount(Math.max(1, pieceCount - 1))}>
                 <Minus size={18} />
               </StepButton>
-              <StepButton label="조각 더하기" disabled={count >= maxCount} onClick={() => setCount((c) => Math.min(maxCount, c + 1))}>
+              <StepButton label="조각 더하기" disabled={pieceCount >= maxCount} onClick={() => setCount(Math.min(maxCount, pieceCount + 1))}>
                 <Plus size={18} />
               </StepButton>
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {PIECE_QUICK.filter((n) => n <= maxCount).map((n) => (
-              <Chip key={n} on={count === n} onClick={() => setCount(n)}>
+              <Chip key={n} on={pieceCount === n} onClick={() => setCount(n)}>
                 {n}조각
               </Chip>
             ))}
             {maxCount > 1 && (
-              <Chip on={count === maxCount} onClick={() => setCount(maxCount)}>
-                남은 {maxCount}조각 전부
+              <Chip on={pieceCount === maxCount} onClick={() => setCount(maxCount)}>
+                {maxCount === pieces.remaining ? `남은 ${maxCount}조각 전부` : `최대 ${maxCount}조각`}
               </Chip>
             )}
           </div>
@@ -259,27 +272,28 @@ export function ParticipateSheet({
             <input
               inputMode="numeric"
               value={freeAmount ? freeAmount.toLocaleString("ko-KR") : ""}
-              onChange={(e) => setFreeAmount(Math.min(remaining, Number(e.target.value.replace(/\D/g, "")) || 0))}
+              onChange={(e) => setFreeAmount(Math.min(freeMax, Number(e.target.value.replace(/\D/g, "")) || 0))}
               placeholder="금액 입력"
               className="w-full bg-transparent font-display text-[30px] font-black text-ink outline-none placeholder:font-sans placeholder:text-[26px] placeholder:font-bold placeholder:text-grey-300"
             />
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {QUICK.map((q) => (
-              <Chip key={q} on={false} onClick={() => setFreeAmount((a) => Math.min(remaining, a + q))}>
+              <Chip key={q} on={false} onClick={() => setFreeAmount((a) => Math.min(freeMax, a + q))}>
                 +{q >= 10000 ? `${q / 10000}만` : `${q / 1000}천`}
               </Chip>
             ))}
-            {remaining > 0 && (
+            {remaining > 0 && remaining <= MAX_GIFT_AMOUNT && (
               <Chip on={freeAmount === remaining} onClick={() => setFreeAmount(remaining)}>
                 남은 금액 전부
               </Chip>
             )}
           </div>
           {freeAmount === remaining && <p className="mt-2 text-[13px] font-semibold text-ink">남은 금액을 모두 채우면 선물이 바로 100% 완성돼요 ✦</p>}
+          {problem === "too_large" && <p className="mt-2 text-[13px] text-coral">한 번에 최대 {won(MAX_GIFT_AMOUNT)}까지 보낼 수 있어요</p>}
           {freeAmount > 0 && problem === "too_small" && <p className="mt-2 text-[13px] text-coral">1,000원부터 보낼 수 있어요</p>}
           {problem === "leaves_too_little" && <p className="mt-2 text-[13px] text-coral">보낸 뒤 100원 미만이 남지 않게 금액을 조금 바꿔 주세요</p>}
-          <p className="mt-2 text-[12px] text-grey-500">선물 총액을 넘는 금액은 받지 않아요 · 최대 {won(remaining)}</p>
+          <p className="mt-2 text-[12px] text-grey-500">선물 총액을 넘는 금액은 받지 않아요 · 최대 {won(freeMax)}</p>
         </>
       )}
 
@@ -311,6 +325,7 @@ export function ParticipateSheet({
       <p className="mt-4 flex items-center gap-1 text-[12px] text-grey-500">
         <Lock size={12} /> 다른 친구들에게는 내 금액과 메시지가 보이지 않아요
       </p>
+      <AgeConsent checked={agreed} onChange={setAgreed} className="mt-4" />
       <GiftNotice className="mb-2 mt-4" />
     </BottomSheet>
   );

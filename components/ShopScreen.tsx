@@ -12,6 +12,7 @@ import { pieceInfo } from "@/lib/pieces";
 import { FUNDING_PERIOD_DAYS } from "@/lib/policy";
 import { type FundingPurpose, purposePreset } from "@/lib/purpose";
 import type { Funding, Product } from "@/lib/types";
+import { AgeConsent } from "./AgeConsent";
 import { FeeSummary, FormField, OptionField, inputClass, optionReady } from "./FundingForm";
 import { LinkImportSheet } from "./LinkImportSheet";
 import { BottomSheet, Button, Eyebrow, ProductThumb } from "./ui";
@@ -328,6 +329,7 @@ const OCCASIONS: { id: FundingPurpose; label: string; title: string }[] = [
 
 function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product | null; onClose: () => void; onCreate: (f: Funding) => void }) {
   const [ownerName, setOwnerName] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [occasion, setOccasion] = useState<FundingPurpose>("birthday");
   const [date, setDate] = useState(() => ymd(Date.now() + 7 * DAY));
   // 품절이 아닌 첫 번째 옵션을 미리 골라 둔다 (상품이 바뀌면 key로 시트를 새로 만든다)
@@ -340,7 +342,7 @@ function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product 
   const { unit, total } = pieceLabel(p);
   const name = ownerName.trim();
   const validDate = !!range && date >= range.min && date <= range.max;
-  const ready = !!name && validDate && optionReady(option, p.options);
+  const ready = !!name && validDate && optionReady(option, p.options) && agreed;
   const o = OCCASIONS.find((x) => x.id === occasion) ?? OCCASIONS[0];
 
   const create = () => {
@@ -419,6 +421,7 @@ function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product 
         <Link2 size={13} className="mt-[2px] shrink-0" />
         만들면 바로 링크 복사 창이 열려요. 배송지는 선물이 다 모인 뒤에 입력하면 돼요.
       </p>
+      <AgeConsent checked={agreed} onChange={setAgreed} className="mb-2" />
     </BottomSheet>
   );
 }

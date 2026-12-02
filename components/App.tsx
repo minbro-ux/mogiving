@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FundingScreen, type Role } from "@/components/FundingScreen";
 import { ParticipateSheet, ShareSheet } from "@/components/FundingSheets";
+import { ReportSheet } from "@/components/ReportSheet";
 import { ResolutionSheet } from "@/components/ResolutionSheet";
 import { ShopScreen } from "@/components/ShopScreen";
 import { Toast } from "@/components/ui";
@@ -15,7 +16,7 @@ import { type ShortLink, fundingShareUrl, recallOwnerKey, registerShortLink, sha
 import type { Funding, Phase, Resolution, ShippingAddress } from "@/lib/types";
 
 type Screen = "shop" | "funding";
-type Sheet = "participate" | "share" | "resolve" | null;
+type Sheet = "participate" | "share" | "resolve" | "report" | null;
 
 const needsChoice = (p?: Phase) => p === "achieved" || p === "under";
 
@@ -268,6 +269,7 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
             onParticipate={() => setSheet("participate")}
             onShare={share}
             onResolve={() => setSheet("resolve")}
+            onReport={() => setSheet("report")}
             onToast={showToast}
             onCreateNext={(f) => {
               handleCreate(f);
@@ -283,6 +285,7 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
             onSubmit={submitGift}
             onToast={showToast}
           />
+          <ReportSheet open={sheet === "report"} shareId={currentShareId()} onClose={() => setSheet(null)} onToast={showToast} />
           <ShareSheet open={sheet === "share"} link={shareUrl} funding={funding} onClose={() => setSheet(null)} onShare={share} onCopied={() => showToast("링크를 복사했어요")} />
           {needsChoice(funding.phase) && (
             <ResolutionSheet

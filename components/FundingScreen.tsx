@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, ChevronRight, Clock, Eye, EyeOff, Lock, Map as MapIcon, MapPin, Plus, Share2, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
+import { CheckCircle2, ChevronRight, Clock, Flag, Eye, EyeOff, Lock, Map as MapIcon, MapPin, Plus, Share2, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
 import type { MyPendingDeposit } from "@/lib/deposit";
 import { dDay, percent, shortWon, timeAgo, won } from "@/lib/format";
 import { FEE_PERCENT, feeAmount } from "@/lib/fee";
@@ -29,6 +29,7 @@ export function FundingScreen({
   onResolve,
   onToast,
   onCreateNext,
+  onReport,
 }: {
   funding: Funding;
   role: Role;
@@ -44,6 +45,8 @@ export function FundingScreen({
   onToast: (msg: string) => void;
   /** 1차 선물 완성 후 다음 위시리스트(2탄) 생성 */
   onCreateNext: (f: Funding) => void;
+  /** 하단 [부적절한 선물 신고하기]. 받는 사람 본인 화면에서는 숨긴다 */
+  onReport?: () => void;
 }) {
   const [showAmounts, setShowAmounts] = useState(true);
   const [stakeOpen, setStakeOpen] = useState(false);
@@ -228,6 +231,14 @@ export function FundingScreen({
       <section className="px-5 pt-8">
         <GiftNotice />
       </section>
+
+      {!isOwner && onReport && (
+        <div className="flex justify-center px-5 pt-4">
+          <button onClick={onReport} className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-[13px] font-semibold text-grey-500 underline-offset-2 hover:underline active:bg-grey-100">
+            <Flag size={13} /> 부적절한 선물 신고하기
+          </button>
+        </div>
+      )}
 
       {/* 하단 CTA */}
       <BottomCTA>
