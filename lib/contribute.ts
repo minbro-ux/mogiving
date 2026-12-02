@@ -9,12 +9,12 @@ export type { ContributionSummary };
 const DB_PREFIX = "db-";
 
 /** DB 최신 누적 금액·참여 내역. ownerKey가 맞으면 닉네임·메시지 포함 */
-export async function fetchContributionSummary(shareId: string, ownerKey?: string | null): Promise<ContributionSummary | null> {
+export async function fetchContributionSummary(shareId: string, ownerKey?: string | null, myOrderIds: string[] = []): Promise<ContributionSummary | null> {
   try {
-    const res = await fetch(`/api/contribute?share=${encodeURIComponent(shareId)}`, {
-      cache: "no-store",
-      headers: ownerKey ? { "x-share-key": ownerKey } : undefined,
-    });
+    const headers: Record<string, string> = {};
+    if (ownerKey) headers["x-share-key"] = ownerKey;
+    if (myOrderIds.length) headers["x-my-orders"] = myOrderIds.join(",");
+    const res = await fetch(`/api/contribute?share=${encodeURIComponent(shareId)}`, { cache: "no-store", headers });
     const body = (await res.json().catch(() => null)) as ({ ok: true } & ContributionSummary) | { ok: false; error?: string } | null;
     if (res.ok && body?.ok) return body;
     console.error("[mogiving] 참여 내역 동기화 실패", { shareId, status: res.status, error: body && !body.ok ? body.error : undefined });
@@ -124,11 +124,21 @@ export function participantFromStored(c: StoredContribution, isMe = false): Part
 
 export function participantsFromSummary(s: ContributionSummary, mine: StoredContribution[] = []): Participant[] {
   const myById = new Map(mine.map((c) => [c.id, c]));
+  // 친구 화면에는 다른 친구의 금액이 오지 않는다(amount 0). 총액(collected)이 맞도록 내 몫을 뺀 나머지를 다른 친구 수로 똑같이 나눠
+  // 조각·달성률 계산에만 쓴다. 지분 지도에서 다른 친구 자리는 가려지므로 실제 금액이 드러나지 않는다
+  const myIds = s.contributions.filter((c) => myById.has(c.id));
+  const mySum = myIds.reduce((sum, c) => sum + (c.amount || myById.get(c.id)!.amount), 0);
+  const others = s.contributions.length - myIds.length;
+  const hidden = Math.max(0, s.collected - mySum);
+  const share = others ? Math.floor(hidden / others) : 0;
+  let seen = 0;
   return s.contributions.map((c, i) => {
     const my = myById.get(c.id);
-    if (my) return participantFromStored({ ...c, nickname: c.nickname || my.nickname, message: c.message || my.message }, true);
+    if (my) return participantFromStored({ ...c, nickname: c.nickname || my.nickname, message: c.message || my.message, amount: c.amount || my.amount }, true);
+    seen += 1;
+    const amount = s.amountsHidden ? (seen === others ? hidden - share * (others - 1) : share) : c.amount;
     // 친구 화면에는 다른 친구 이름이 오지 않는다. 지분 지도가 닉네임으로 묶으므로 서로 다른 자리 표시 이름을 준다
-    return participantFromStored(c.nickname ? c : { ...c, nickname: `친구 ${i + 1}` });
+    return participantFromStored({ ...c, amount, nickname: c.nickname || `친구 ${i + 1}` });
   });
 }
 

@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
-import { ContributeError, type ContributionSummary, getContributionSummary, saveDepositContribution } from "./contributionStore";
+import { ContributeError, type ContributionSummary, type MyDepositResult, getContributionSummary, saveDepositContribution } from "./contributionStore";
 import { isDepositCode, makeDepositCode } from "./depositCode";
 import { goalWithFee } from "./fee";
 import { giftStatusOf } from "./giftStatus";
@@ -77,6 +77,8 @@ export type RefundAttention = {
 
 interface PaymentStore {
   create(order: NewDeposit): Promise<void>;
+  /** 이 선물에 대한 내 주문들의 처리 결과 (주문 번호를 아는 보낸 사람용) */
+  mine(shareId: string, orderIds: string[]): Promise<MyDepositResult[]>;
   get(orderId: string): Promise<DepositOrder | null>;
   /** issued → pending. 이미 pending이면 그대로 둔다 */
   submit(orderId: string): Promise<DepositOrder | null>;
@@ -150,6 +152,16 @@ function supabaseStore(url: string, serviceKey: string): PaymentStore {
         body: JSON.stringify({ order_id: orderId, share_id: shareId, kind, nickname, message, amount, deposit_code: depositCode, payment_method: "transfer", status: "issued" }),
       });
       if (!res.ok) throw await fail("create", res);
+    },
+
+    async mine(shareId, orderIds) {
+      if (!orderIds.length) return [];
+      const res = await call(
+        `/mogiving_payment_orders?share_id=eq.${encodeURIComponent(shareId)}&order_id=in.(${orderIds.join(",")})&payment_method=eq.transfer&select=order_id,status,contribution_id,recorded_amount,confirmed_at`,
+      );
+      if (!res.ok) throw await fail("mine", res);
+      const rows = (await res.json()) as { order_id: string; status: DepositStatus; contribution_id: string | null; recorded_amount: number | null; confirmed_at: string | null }[];
+      return rows.map((r) => ({ orderId: r.order_id, status: r.status, contributionId: r.contribution_id, recordedAmount: r.recorded_amount ?? 0, confirmedAt: ms(r.confirmed_at) }));
     },
 
     async get(orderId) {
@@ -252,7 +264,7 @@ function supabaseStore(url: string, serviceKey: string): PaymentStore {
 
 /* ------------------------------ 로컬 파일 (개발용) ------------------------------ */
 
-type FileOrder = DepositOrder & { recordedAmount?: number; refundAmount?: number; refundStatus?: RefundStatus; updatedAt?: number };
+type FileOrder = DepositOrder & { contributionId?: string; recordedAmount?: number; refundAmount?: number; refundStatus?: RefundStatus; updatedAt?: number };
 
 function fileStore(): PaymentStore {
   const file = path.join(process.env.SHARE_STORE_DIR ?? path.join(process.cwd(), ".data"), "deposit-orders.json");
@@ -284,6 +296,10 @@ function fileStore(): PaymentStore {
         all[o.orderId] = { ...o, status: "issued", createdAt: Date.now(), submittedAt: null, confirmedAt: null };
         await save(all);
       }),
+    mine: async (shareId, orderIds) =>
+      Object.values(await load())
+        .filter((o) => o.shareId === shareId && orderIds.includes(o.orderId))
+        .map((o) => ({ orderId: o.orderId, status: o.status, contributionId: o.contributionId ?? null, recordedAmount: o.recordedAmount ?? 0, confirmedAt: o.confirmedAt })),
     get: async (orderId) => (await load())[orderId] ?? null,
     submit: (orderId) =>
       exclusive(async () => {
@@ -327,12 +343,14 @@ function fileStore(): PaymentStore {
           };
         if (!open(o)) throw new PaymentStoreError("order_closed");
         let recorded = 0;
+        let contributionId: string | undefined;
         let completedNow = false;
         let collected = summary?.collected ?? 0;
         let goal = summary?.goal ?? null;
         try {
           const r = await saveDepositContribution(o.shareId, { nickname: o.nickname, message: o.message, amount: o.amount });
           recorded = r.contribution.amount;
+          contributionId = r.contribution.id;
           completedNow = r.completedNow;
           collected = r.collected;
           goal = r.goal;
@@ -340,7 +358,7 @@ function fileStore(): PaymentStore {
           if (!(e instanceof ContributeError) || e.code !== "funding_closed") throw e;
         }
         const refundAmount = o.amount - recorded;
-        all[orderId] = { ...o, status: "confirmed", confirmedAt: Date.now(), recordedAmount: recorded, refundAmount, refundStatus: refundAmount > 0 ? "required" : "none", updatedAt: Date.now() };
+        all[orderId] = { ...o, status: "confirmed", confirmedAt: Date.now(), contributionId, recordedAmount: recorded, refundAmount, refundStatus: refundAmount > 0 ? "required" : "none", updatedAt: Date.now() };
         await save(all);
         return { shareId: o.shareId, kind: o.kind, recordedAmount: recorded, refundAmount, collected, goal, completedNow, already: false };
       }),
@@ -409,7 +427,12 @@ export const listRefundAttention = (limit: number) => store.listRefundAttention(
 export const markRefundDone = (orderId: string) => store.markRefundDone(orderId);
 
 /** 참여 요약 + 공동 선물 상태 + 배송 접수. 화면 동기화와 공유 화면이 함께 쓴다 */
-export async function getFundingSummary(shareId: string, ownerKey?: string): Promise<ContributionSummary | null> {
+/** 주문 번호 형식 (newDepositOrderId) */
+export const DEPOSIT_ORDER_ID_RE = /^dp_[0-9a-f]{32}$/;
+/** 한 번에 확인할 수 있는 내 주문 수 */
+const MAX_MY_ORDERS = 20;
+
+export async function getFundingSummary(shareId: string, ownerKey?: string, myOrderIds: string[] = []): Promise<ContributionSummary | null> {
   const summary = await getContributionSummary(shareId, ownerKey);
   if (!summary) return null;
   const share = await getShare(shareId);
@@ -419,7 +442,9 @@ export async function getFundingSummary(shareId: string, ownerKey?: string): Pro
   // 배송지는 수령인에게만 내보낸다
   const isOwner = !!stored && !!ownerKey && (await verifyShareKey(shareId, ownerKey));
   const delivery = stored && { requestedAt: stored.requestedAt, ...(isOwner && stored.shipping ? { shipping: stored.shipping } : {}) };
-  return { ...summary, status, delivery };
+  const ids = [...new Set(myOrderIds.filter((id) => DEPOSIT_ORDER_ID_RE.test(id)))].slice(0, MAX_MY_ORDERS);
+  const mine = ids.length ? await store.mine(shareId, ids) : undefined;
+  return { ...summary, status, delivery, ...(mine ? { mine } : {}) };
 }
 
 /** 지금 이 선물에 보낼 수 있는지. 선물을 읽지 못하면 null */

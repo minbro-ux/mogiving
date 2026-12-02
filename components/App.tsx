@@ -10,7 +10,7 @@ import { Toast } from "@/components/ui";
 import { sumAmount } from "@/lib/mock";
 import { recallUploadedImage, rememberUploadedImage, uploadImage } from "@/lib/image";
 import { applySummary, fetchContributionSummary, recallMyContributions, requestDelivery, requestVoucher } from "@/lib/contribute";
-import { type DepositPrepareResult, type DepositTicket, type MyPendingDeposit, prepareDeposit, prepareTopupDeposit, recallMyDeposits, rememberMyDeposit, settleMyDeposits, submitDeposit } from "@/lib/deposit";
+import { type DepositPrepareResult, type DepositTicket, type MyPendingDeposit, myPendingOrderIds, prepareDeposit, prepareTopupDeposit, recallMyDeposits, rememberMyDeposit, settleMyDeposits, submitDeposit } from "@/lib/deposit";
 import type { VoucherType } from "@/lib/policy";
 import { type ShortLink, fundingShareUrl, recallOwnerKey, registerShortLink, shareFunding, shortShareUrl, toStoredPayload } from "@/lib/share";
 import type { Funding, Phase, Resolution, ShippingAddress } from "@/lib/types";
@@ -173,10 +173,10 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
     let cancelled = false;
     const sync = async () => {
       if (document.visibilityState === "hidden") return;
-      const summary = await fetchContributionSummary(syncShareId, shortLinkRef.current?.key ?? restoredKeyRef.current);
+      const summary = await fetchContributionSummary(syncShareId, shortLinkRef.current?.key ?? restoredKeyRef.current, myPendingOrderIds(syncShareId));
       if (cancelled || !summary) return;
-      // 입금이 확인된 내 송금은 '내가 보낸 엽서'로 옮기고, 남은 것만 입금 확인 중으로 보여준다
-      setMyPending(settleMyDeposits(syncShareId, summary.contributions));
+      // 입금이 확인된 내 송금은 '내가 보낸 엽서'로 옮기고, 남은 것만 입금 확인 중으로 보여준다 (내 주문 번호로 받은 결과로만 맞춘다)
+      setMyPending(settleMyDeposits(syncShareId, summary.mine));
       const fundingId = currentFundingId.current;
       setFunding((f) => (f && f.id === fundingId ? applySummary(f, summary, recallMyContributions(syncShareId)) : f));
     };

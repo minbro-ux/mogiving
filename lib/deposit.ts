@@ -5,8 +5,8 @@
  * 3) submitDeposit: [송금 완료했어요] → 입금 확인 대기 (/api/deposits/submit) — 운영자가 입금을 확인하면 조각에 반영된다
 */
 
-import { recallMyContributions, rememberMyContribution } from "./contribute";
-import type { StoredContribution } from "./contributionStore";
+import { rememberMyContribution } from "./contribute";
+import type { MyDepositResult } from "./contributionStore";
 import { MAX_GIFT_AMOUNT } from "./policy";
 
 const ERRORS: Record<string, string> = {
@@ -77,26 +77,28 @@ export function recallMyDeposits(shareId: string): MyPendingDeposit[] {
   }
 }
 
-/** 운영자가 입금을 확인한 송금은 기억해 둔 목록에서 빼고 '내가 보낸 엽서'로 옮긴다 */
-const MATCH_SLACK_MS = 10 * 60 * 1000;
+/** 서버에 처리 결과를 물어볼 내 주문 번호 (입금 확인 전인 것만) */
+export const myPendingOrderIds = (shareId: string) => recallMyDeposits(shareId).map((d) => d.orderId);
 
 /**
- * 서버 참여 내역에서 내 송금을 찾는다. 친구 화면에는 다른 사람의 이름이 오지 않으므로
- * 금액(초과분 반환 시 더 작을 수 있음)과 시각(송금 완료 뒤 확인)으로 맞춘다. 남은(아직 확인 전) 목록을 돌려준다
+ * 운영자가 입금을 확인한 송금은 기억해 둔 목록에서 빼고 '내가 보낸 엽서'로 옮긴다.
+ * 다른 친구의 금액은 서버가 가리므로, 내 주문 번호로 받은 처리 결과(mine)로만 맞춘다. 남은(아직 확인 전) 목록을 돌려준다.
+ * mine이 없으면(조회 실패 등) 아무것도 바꾸지 않는다
  */
-export function settleMyDeposits(shareId: string, contributions: StoredContribution[]): MyPendingDeposit[] {
+export function settleMyDeposits(shareId: string, mine: MyDepositResult[] | undefined): MyPendingDeposit[] {
   const pending = recallMyDeposits(shareId);
-  if (!pending.length) return pending;
-  const claimed = new Set(recallMyContributions(shareId).map((c) => c.id));
+  if (!pending.length || !mine) return pending;
+  const byId = new Map(mine.map((r) => [r.orderId, r]));
   const left: MyPendingDeposit[] = [];
-  for (const d of [...pending].sort((a, b) => a.submittedAt - b.submittedAt)) {
-    const hit = contributions.find((c) => !claimed.has(c.id) && c.amount > 0 && c.amount <= d.amount && c.createdAt >= d.submittedAt - MATCH_SLACK_MS);
-    if (!hit) {
+  for (const d of pending) {
+    const r = byId.get(d.orderId);
+    if (!r || r.status === "issued" || r.status === "pending") {
       left.push(d);
       continue;
     }
-    claimed.add(hit.id);
-    rememberMyContribution(shareId, { id: hit.id, nickname: d.nickname, message: d.message, amount: hit.amount, createdAt: hit.createdAt });
+    // 확인됐는데 반영된 금액이 0이면(이미 다 채워진 뒤 입금) 운영자가 돌려주므로 엽서로 옮기지 않는다. 취소된 주문도 목록에서 뺀다
+    if (r.status === "confirmed" && r.contributionId && r.recordedAmount > 0)
+      rememberMyContribution(shareId, { id: r.contributionId, nickname: d.nickname, message: d.message, amount: r.recordedAmount, createdAt: r.confirmedAt ?? Date.now() });
   }
   try {
     localStorage.setItem(pendingKey(shareId), JSON.stringify(left));

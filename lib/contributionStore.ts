@@ -19,8 +19,12 @@ export type ContributionSummary = {
   goal: number | null;
   collected: number;
   count: number;
-  /** includePrivate가 아니면 nickname·message는 빈 문자열 (다른 친구의 메시지·이름은 수령인에게만) */
+  /** 수령인이 아니면 nickname·message는 빈 문자열, amount는 0 (다른 친구의 이름·메시지·금액은 수령인에게만) */
   contributions: StoredContribution[];
+  /** true면 contributions의 amount가 가려져 있다. 화면은 collected(총액)로 계산한다 */
+  amountsHidden?: boolean;
+  /** 이 기기가 보낸 주문(x-my-orders)의 처리 결과. 보낸 사람은 자기 주문 번호로만 자기 금액을 확인한다 */
+  mine?: MyDepositResult[];
   /** 공동 선물 상태. getFundingSummary가 마감일까지 반영해 채운다 */
   status?: GiftStatus;
   /** 모바일 상품권 전환 신청 */
@@ -30,6 +34,9 @@ export type ContributionSummary = {
 };
 
 export type FundingDelivery = { requestedAt: number; shipping?: ShippingAddress };
+
+/** 내 송금 주문의 처리 결과 (주문 번호를 아는 보낸 사람에게만) */
+export type MyDepositResult = { orderId: string; status: "issued" | "pending" | "confirmed" | "canceled"; contributionId: string | null; recordedAmount: number; confirmedAt: number | null };
 
 /** completedNow: 이 결제로 처음 100% 완성됐는지 (운영 알림을 한 번만 보내기 위해) */
 export type ContributeResult = { contribution: StoredContribution; goal: number; collected: number; count: number; completedNow: boolean };
@@ -135,11 +142,12 @@ function supabaseStore(url: string, serviceKey: string): ContributionStore {
         count: share.contribution_count,
         status: isGiftStatus(share.gift_status) ? share.gift_status : undefined,
         voucher: voucherInfo(share.voucher_request, isOwner),
+        amountsHidden: !isOwner,
         contributions: rows.map((r) => ({
           id: r.id,
           nickname: isOwner ? r.nickname : "",
           message: isOwner ? r.message : "",
-          amount: r.amount,
+          amount: isOwner ? r.amount : 0,
           createdAt: Date.parse(r.created_at),
         })),
       };
@@ -218,7 +226,8 @@ function fileStore(): ContributionStore {
         count: list.length,
         status: share.voucher ? "CONVERTED_VOUCHER" : undefined,
         voucher: voucherInfo(share.voucher, isOwner),
-        contributions: list.map((c) => (isOwner ? c : { ...c, nickname: "", message: "" })),
+        amountsHidden: !isOwner,
+        contributions: list.map((c) => (isOwner ? c : { ...c, nickname: "", message: "", amount: 0 })),
       };
     },
   };
