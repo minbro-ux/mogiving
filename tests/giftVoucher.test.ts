@@ -266,5 +266,10 @@ describe("텔레그램 알림", () => {
     for (const s of ["[🎁 모바일 상품권 전환 신청]", "민수 / 010-1111-2222", "4,000원", "스타벅스 e카드"]) assert.ok(v.includes(s), s);
     const c = t.giftCreatedMessage({ shareId: "abcdefg", ownerName: "민수", productName: "에어팟", goal: 210_000, deadline: Date.now() });
     for (const s of ["[🎁 새 위시리스트 생성]", "받는 사람: 민수", "선물 상품: 에어팟", "목표 금액: 210,000원", "마감일: ", "바로 확인: https://mogiving.app/f/abcdefg"]) assert.ok(c.includes(s), s);
+    // 모든 운영 알림 링크는 정식 도메인(mogiving.app)으로 나간다
+    const dep = t.depositSubmittedMessage({ shareId: "abcdefg", depositCode: "민수402", title: "생일", productName: "에어팟", nickname: "지수", amount: 5_000, kind: "gift" });
+    const rep = t.giftReportedMessage({ shareId: "abcdefg", reason: "기타", detail: "" });
+    for (const m of [done, v, dep, rep]) assert.ok(m.includes("https://mogiving.app/f/abcdefg") && !m.includes("vercel.app"), m);
+    assert.ok(dep.includes("입금 확인: https://mogiving.app/admin"), dep);
   });
 });

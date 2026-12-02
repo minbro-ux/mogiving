@@ -1,5 +1,5 @@
 import { won } from "./format";
-import { linkOrigin } from "./site";
+import { PRODUCTION_ORIGIN } from "./site";
 import type { ShippingAddress } from "./types";
 
 /**
@@ -41,13 +41,20 @@ export async function sendTelegramAlert(text: string): Promise<boolean> {
 
 /* ------------------------------ 메시지 형식 ------------------------------ */
 
-const giftUrl = (shareId: string) => {
+/**
+ * 운영자가 텔레그램에서 바로 눌러 여는 주소. 텔레그램 알림은 운영 배포에서만 나가므로 항상 정식 도메인(https://mogiving.app)을 쓴다.
+ * OPS_LINK_ORIGIN으로 바꿀 수 있다
+ */
+const opsUrl = (path: string) => {
   try {
-    return new URL(`/f/${shareId}`, linkOrigin()).toString();
+    return new URL(path, process.env.OPS_LINK_ORIGIN || PRODUCTION_ORIGIN).toString();
   } catch {
-    return `/f/${shareId}`;
+    return new URL(path, PRODUCTION_ORIGIN).toString();
   }
 };
+
+const giftUrl = (shareId: string) => opsUrl(`/f/${shareId}`);
+const adminUrl = () => opsUrl("/admin");
 
 const shippingLines = (s: ShippingAddress | null | undefined) =>
   s
@@ -95,17 +102,6 @@ export function voucherRequestedMessage(a: { shareId: string; productName: strin
   ].join("\n");
 }
 
-/** 운영자가 텔레그램에서 바로 눌러 여는 정식 도메인. NEXT_PUBLIC_SITE_URL(vercel.app 주소)과 별개로 둔다 */
-const OPS_LINK_ORIGIN = process.env.OPS_LINK_ORIGIN || "https://mogiving.app";
-
-const opsGiftUrl = (shareId: string) => {
-  try {
-    return new URL(`/f/${shareId}`, OPS_LINK_ORIGIN).toString();
-  } catch {
-    return `https://mogiving.app/f/${shareId}`;
-  }
-};
-
 /** 🎁 새 위시리스트(공동 선물 링크) 생성 */
 export function giftCreatedMessage(a: { shareId: string; ownerName: string; productName: string; goal: number; deadline: number; productUrl?: string }) {
   const until = new Date(a.deadline).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
@@ -116,17 +112,10 @@ export function giftCreatedMessage(a: { shareId: string; ownerName: string; prod
     `목표 금액: ${won(a.goal)}`,
     `마감일: ${until} (KST)`,
     ...(a.productUrl ? [`원본 상품 링크: ${a.productUrl}`] : []),
-    `바로 확인: ${opsGiftUrl(a.shareId)}`,
+    `바로 확인: ${giftUrl(a.shareId)}`,
   ].join("\n");
 }
 
-const adminUrl = () => {
-  try {
-    return new URL("/admin", linkOrigin()).toString();
-  } catch {
-    return "/admin";
-  }
-};
 
 /** 💸 보낸 사람이 [송금 완료했어요]를 누름 → 통장 입금 내역에서 입금 코드로 찾아 확인 */
 export function depositSubmittedMessage(a: { shareId: string; depositCode: string; title: string; productName: string; nickname: string; amount: number; kind: "gift" | "topup" }) {

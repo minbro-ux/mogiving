@@ -3,9 +3,16 @@ export const SITE_NAME = "모기빙 (MOGIVING)";
 export const DEFAULT_TITLE = "친구들과 함께 만드는 특별한 선물 | 모기빙";
 export const DEFAULT_DESCRIPTION = "부담 없는 조각으로 마음을 보태어 진짜 원하는 선물을 전해보세요.";
 
-/** 카카오톡 등 외부 크롤러가 접근할 수 있는 절대 주소 (배포 시 NEXT_PUBLIC_SITE_URL 지정) */
+/** 운영 정식 도메인. 공유·미리보기·운영 알림 링크는 모두 이 주소를 쓴다 */
+export const PRODUCTION_ORIGIN = "https://mogiving.app";
+
+/**
+ * 카카오톡 등 외부 크롤러가 접근할 수 있는 절대 주소.
+ * NEXT_PUBLIC_SITE_URL이 우선이고, 없으면 운영 배포는 정식 도메인, 미리보기 배포는 그 배포 주소, 로컬은 localhost
+ */
 export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ?? (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_ENV === "production" ? PRODUCTION_ORIGIN : process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
 
 /**
  * 공유·초대 링크를 만들 기준 주소.
