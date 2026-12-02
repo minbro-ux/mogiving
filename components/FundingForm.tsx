@@ -37,7 +37,7 @@ export function PeriodPicker({ value, onChange }: { value: number; onChange: (d:
           <button
             key={d}
             onClick={() => onChange(d)}
-            className={`h-11 rounded-xl text-[15px] font-semibold transition ${value === d ? "bg-lime text-ink ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`}
+            className={`h-11 rounded-xl text-[15px] font-semibold transition ${value === d ? "bg-point text-on-point ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`}
           >
             {d}일
           </button>
@@ -92,7 +92,7 @@ export function PriceAccuracyNotice() {
 export function FeeSummary({ basePrice }: { basePrice: number }) {
   if (basePrice <= 0) return null;
   return (
-    <div className="mt-3 rounded-2xl bg-lime-soft p-4 text-[14px]">
+    <div className="mt-3 rounded-2xl bg-point-soft p-4 text-[14px]">
       <dl className="space-y-2">
         <div className="flex justify-between text-grey-600">
           <dt>선물 금액</dt>
@@ -145,7 +145,7 @@ export function PurposeFields({ value, round = 1, onChange }: { value: PurposeDr
                 type="button"
                 aria-pressed={on}
                 onClick={() => onChange(purposeDraft(p.id, round))}
-                className={`h-9 rounded-full px-3.5 text-[14px] font-semibold transition ${on ? "bg-lime text-ink ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`}
+                className={`h-9 rounded-full px-3.5 text-[14px] font-semibold transition ${on ? "bg-point text-on-point ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`}
               >
                 {p.label}
               </button>
@@ -214,7 +214,7 @@ export function OptionField({ value, onChange, options, allowCustom = false }: {
         {input}
       </FormField>
     );
-  const chip = (on: boolean) => `min-h-9 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition ${on ? "bg-lime text-ink ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`;
+  const chip = (on: boolean) => `min-h-9 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition ${on ? "bg-point text-on-point ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`;
   return (
     <FormField label="옵션 선택" hint={<span className="text-[12px] text-ink">필수</span>}>
       <div className="flex flex-wrap gap-2">
@@ -294,7 +294,7 @@ export function OptionSuggestField({ value, onChange, options }: { value: string
                   type="button"
                   aria-pressed={value.trim() === o.label}
                   onClick={() => onChange(o.label)}
-                  className={`min-h-9 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition ${value.trim() === o.label ? "bg-lime text-ink ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`}
+                  className={`min-h-9 rounded-full px-3.5 py-1.5 text-[14px] font-semibold transition ${value.trim() === o.label ? "bg-point text-on-point ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`}
                 >
                   {o.label}
                 </button>

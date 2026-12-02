@@ -223,7 +223,7 @@ function DepositPanel({ waiting, recent }: { waiting: DepositAdminRow[]; recent:
     <section id="deposits" className="mb-5 rounded-xl border border-gray-900 bg-white p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-bold">
-          💸 입금 확인 대기 <span className="text-lime-700">{pending.length}건</span>
+          💸 입금 확인 대기 <span className="text-yellow-700">{pending.length}건</span>
           <span className="ml-2 text-xs font-medium text-gray-500">+ 코드만 발급 {waiting.length - pending.length}건</span>
         </h2>
         <p className="text-xs text-gray-500">통장 입금 내역의 보낸 분 표시(입금 코드)·금액이 같을 때만 [입금 확인]을 눌러 주세요. 누르면 즉시 조각에 반영돼요.</p>
@@ -251,7 +251,7 @@ function DepositPanel({ waiting, recent }: { waiting: DepositAdminRow[]; recent:
             {waiting.map((d) => (
               <tr key={d.orderId} className={d.status === "pending" ? "bg-[#F7FFE0]" : ""}>
                 <td className="whitespace-nowrap px-3 py-3">
-                  <span className="rounded-md bg-gray-900 px-2 py-1 font-mono text-base font-bold tracking-wide text-[#C8FF00]">{d.depositCode}</span>
+                  <span className="rounded-md bg-gray-900 px-2 py-1 font-mono text-base font-bold tracking-wide text-point">{d.depositCode}</span>
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-base font-bold">{won(d.amount)}</td>
                 <td className="max-w-[200px] px-3 py-3">
@@ -276,7 +276,7 @@ function DepositPanel({ waiting, recent }: { waiting: DepositAdminRow[]; recent:
                   <div className="flex gap-1.5">
                     <form action="/api/admin/deposits" method="post">
                       <input type="hidden" name="orderId" value={d.orderId} />
-                      <button name="action" value="confirm" className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-[#C8FF00] hover:bg-black">
+                      <button name="action" value="confirm" className="rounded-lg bg-gray-900 px-3 py-1.5 text-xs font-bold text-point hover:bg-black">
                         입금 확인
                       </button>
                     </form>

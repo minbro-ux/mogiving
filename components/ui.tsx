@@ -19,7 +19,7 @@ const VARIANT = {
   primary: "bg-ink text-white active:bg-black disabled:bg-grey-300 disabled:text-white",
   secondary: "bg-grey-100 text-ink active:bg-grey-200 disabled:text-grey-400",
   // 시그니처 라임 (글자는 항상 ink)
-  weak: "bg-lime text-ink active:brightness-95 disabled:opacity-40",
+  weak: "bg-point text-on-point active:brightness-95 disabled:opacity-40",
   danger: "bg-coral text-white active:brightness-95 disabled:opacity-40",
   outline: "border border-ink bg-white text-ink active:bg-grey-100 disabled:border-grey-300 disabled:text-grey-400",
 };
@@ -124,7 +124,7 @@ export function BottomSheet({
 export function ProgressBar({ value, dark = false }: { value: number; dark?: boolean }) {
   return (
     <div className={`h-2.5 w-full overflow-hidden rounded-full ${dark ? "bg-white/15" : "bg-grey-100"}`}>
-      <div className="h-full rounded-full bg-lime transition-[width] duration-700 ease-out" style={{ width: `${Math.max(value > 0 ? 3 : 0, Math.min(100, value))}%` }} />
+      <div className="h-full rounded-full bg-point transition-[width] duration-700 ease-out" style={{ width: `${Math.max(value > 0 ? 3 : 0, Math.min(100, value))}%` }} />
     </div>
   );
 }
@@ -147,9 +147,9 @@ export function PieceGrid({ total, filled, selected = 0, dark = false }: { total
             key={i}
             className={`relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[7px] transition-colors duration-300 ${
               state === "filled"
-                ? "bg-lime text-ink"
+                ? "bg-point text-on-point"
                 : state === "selected"
-                  ? "border-[1.5px] border-dashed border-ink bg-lime/40 text-ink"
+                  ? "border-[1.5px] border-dashed border-ink bg-point/40 text-ink"
                   : dark
                     ? "border border-dashed border-white/25 text-white/35"
                     : "border border-dashed border-grey-300 bg-white text-grey-300"
@@ -241,11 +241,11 @@ export function MallThumb({ mall, compact = false }: { mall?: string; compact?: 
 
 /* ---------------------------------- Badge ---------------------------------- */
 
-export type BadgeTone = "lime" | "ink" | "grey" | "coral" | "outline";
+export type BadgeTone = "point" | "ink" | "grey" | "coral" | "outline";
 
 export function Badge({ tone = "grey", children, className = "" }: { tone?: BadgeTone; children: React.ReactNode; className?: string }) {
   const T = {
-    lime: "bg-lime text-ink",
+    point: "bg-point text-on-point",
     ink: "bg-ink text-white",
     grey: "bg-grey-100 text-grey-700",
     coral: "bg-coral text-white",
@@ -315,7 +315,7 @@ export function OptionRow({
     <button
       onClick={onClick}
       className={`flex w-full items-center gap-3.5 rounded-2xl border p-4 text-left transition active:scale-[0.99] ${
-        selected ? "border-ink bg-lime/25" : "border-line bg-white active:bg-grey-50"
+        selected ? "border-ink bg-point/25" : "border-line bg-white active:bg-grey-50"
       }`}
     >
       {icon && <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-grey-100">{icon}</div>}

@@ -147,7 +147,7 @@ export function FundingScreen({
             onClick={() => setStakeOpen(true)}
             className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-left active:bg-grey-50"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lime text-ink">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-point text-on-point">
               <MapIcon size={17} />
             </span>
             <span className="min-w-0 flex-1">
@@ -173,7 +173,7 @@ export function FundingScreen({
 
       {/* 주인공 한마디 (스티커 메모) */}
       <section className="px-5 pt-6">
-        <div className="relative rotate-[-0.6deg] rounded-2xl border border-ink bg-lime-soft p-4 text-[15px] leading-relaxed text-ink">
+        <div className="relative rotate-[-0.6deg] rounded-2xl border border-ink bg-point-soft p-4 text-[15px] leading-relaxed text-ink">
           <span className="absolute -top-2.5 left-4 rotate-[-3deg] rounded-md bg-ink px-2 py-0.5 font-display text-[10px] font-extrabold tracking-[0.1em] text-white">
             FROM {funding.ownerName.toUpperCase()}
           </span>
@@ -298,7 +298,7 @@ function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pi
         <span className="mt-1 block text-[22px] font-black">{dDay(deadline).replace("오늘 마감", "D-0")}</span>
       </span>
     ) : (
-      <span className="rotate-6 rounded-xl bg-lime px-3 py-2 text-center font-display leading-none text-ink">
+      <span className="rotate-6 rounded-xl bg-point px-3 py-2 text-center font-display leading-none text-on-point">
         <span className="block text-[9px] font-extrabold tracking-[0.14em] opacity-70">STATUS</span>
         <span className="mt-1 block text-[15px] font-black">
           {phase === "under" ? "TIME UP" : phase === "done" && resolution?.kind === "voucher" ? "VOUCHER" : "COMPLETE"}
@@ -309,10 +309,10 @@ function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pi
   return (
     <article className="relative overflow-hidden rounded-[28px] bg-ink p-5 text-white shadow-[0_18px_40px_rgba(17,17,17,0.18)]">
       {/* 배경 장식 */}
-      <span className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-lime/15 blur-2xl" aria-hidden />
+      <span className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-point/15 blur-2xl" aria-hidden />
       <div className="relative flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="eyebrow text-[11px] text-lime">
+          <p className="eyebrow text-[11px] text-point">
             Wishlist{funding.round > 1 ? ` · Vol.${funding.round}` : ""}
           </p>
           <h1 className="mt-2 text-[24px] font-extrabold leading-[1.22] tracking-[-0.03em]">{funding.title}</h1>
@@ -323,7 +323,7 @@ function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pi
 
       <div className="relative mt-5 overflow-hidden rounded-2xl bg-white">
         <ProductThumb product={funding.product} size="lg" className="!aspect-[5/4] !rounded-none !text-[96px]" />
-        <span className="absolute bottom-3 left-3 -rotate-2 rounded-lg bg-lime px-2.5 py-1 font-display text-[11px] font-black tracking-[0.06em] text-ink ring-1 ring-ink">
+        <span className="absolute bottom-3 left-3 -rotate-2 rounded-lg bg-point px-2.5 py-1 font-display text-[11px] font-black tracking-[0.06em] text-on-point ring-1 ring-ink">
           {pieces.total} PIECES GIFT
         </span>
       </div>
@@ -331,7 +331,7 @@ function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pi
       <div className="relative mt-5 flex items-end justify-between">
         <div>
           <p className="eyebrow text-[10px] text-white/50">Progress</p>
-          <p className="font-display text-[56px] font-black leading-[0.9] tracking-[-0.05em] text-lime">
+          <p className="font-display text-[56px] font-black leading-[0.9] tracking-[-0.05em] text-point">
             {Math.min(100, pct)}
             <span className="text-[26px]">%</span>
           </p>
@@ -344,7 +344,7 @@ function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pi
       </div>
       <div className="relative mt-3 flex gap-[3px]" aria-hidden>
         {Array.from({ length: pieces.total }, (_, i) => (
-          <span key={i} className={`h-2.5 flex-1 rounded-[2px] ${i < pieces.filled ? "bg-lime" : "bg-white/15"}`} />
+          <span key={i} className={`h-2.5 flex-1 rounded-[2px] ${i < pieces.filled ? "bg-point" : "bg-white/15"}`} />
         ))}
       </div>
       <p className="relative mt-4 flex items-center justify-between font-display text-[10px] font-extrabold tracking-[0.14em] text-white/40">
@@ -380,7 +380,7 @@ function Postcards({ participants, ownerName, showAmount, pending }: { participa
               </p>
               <p className="text-[10px] text-grey-500">{pending ? "입금 확인 중" : timeAgo(p.createdAt)}</p>
             </div>
-            {showAmount && <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 font-display text-[11px] font-extrabold text-lime">{shortWon(p.amount)}</span>}
+            {showAmount && <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 font-display text-[11px] font-extrabold text-point">{shortWon(p.amount)}</span>}
           </div>
         </li>
       ))}
@@ -422,7 +422,7 @@ function PrivateFeed({ funding }: { funding: Funding }) {
 function PendingNote({ pending }: { pending: MyPendingDeposit[] }) {
   const total = pending.reduce((s, d) => s + d.amount, 0);
   return (
-    <div className="mt-3 flex items-start gap-2 rounded-xl border border-dashed border-ink/40 bg-lime-soft px-3.5 py-2.5 text-[12px] leading-relaxed text-ink">
+    <div className="mt-3 flex items-start gap-2 rounded-xl border border-dashed border-ink/40 bg-point-soft px-3.5 py-2.5 text-[12px] leading-relaxed text-ink">
       <Clock size={14} className="mt-[2px] shrink-0" />
       <p>
         내가 보낸 <b>{won(total)}</b>({pending.map((d) => d.depositCode).join(", ")})은 <b>입금 확인 중</b>이에요. 확인되면 조각에 스탬프가 찍혀요.
@@ -465,7 +465,7 @@ function StatusCard({ funding, raised, isOwner, onResolve }: { funding: Funding;
 
   const under = phase === "under";
   return (
-    <div className={`rounded-[20px] border p-5 ${under ? "border-coral/30 bg-coral-soft" : "border-ink bg-lime-soft"}`}>
+    <div className={`rounded-[20px] border p-5 ${under ? "border-coral/30 bg-coral-soft" : "border-ink bg-point-soft"}`}>
       <Eyebrow className={under ? "!text-coral" : "!text-ink"}>{under ? "Time's Up" : "100% Complete"}</Eyebrow>
       <p className="mt-1 text-[17px] font-extrabold text-ink">{under ? "선물 기간이 끝났어요" : "선물이 100% 완성됐어요! 🎉"}</p>
       <p className="mt-1 text-[14px] leading-relaxed text-grey-700">
@@ -498,7 +498,7 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
   // 친구 시점: 금액은 숨기고 전달 완료만 안내
   if (!isOwner)
     return (
-      <div className="rounded-[20px] border border-ink bg-lime-soft p-5 text-center">
+      <div className="rounded-[20px] border border-ink bg-point-soft p-5 text-center">
         <p className="text-4xl">🎉</p>
         <p className="mt-2 text-[17px] font-extrabold text-ink">모두의 마음이 {ownerName}님께 선물로 전달됐어요</p>
         <p className="mt-1 text-[14px] text-grey-600">선물 배송이 접수됐어요 · 함께해주셔서 고마워요</p>
@@ -510,7 +510,7 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
   return (
     <div className="overflow-hidden rounded-[20px] border border-line bg-white">
       <div className="bg-ink px-5 pb-5 pt-6 text-white">
-        <div className="flex h-12 w-12 animate-pop items-center justify-center rounded-full bg-lime text-ink">
+        <div className="flex h-12 w-12 animate-pop items-center justify-center rounded-full bg-point text-on-point">
           <CheckCircle2 size={28} />
         </div>
         <p className="mt-4 text-[20px] font-extrabold leading-snug">{r.reason === "achieved" ? "축하해요! 선물이 100% 완성됐어요 🎉" : "선물 받을 준비가 끝났어요"}</p>
@@ -525,7 +525,7 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
             return (
               <div key={s} className="relative flex flex-1 flex-col items-center">
                 {i > 0 && <span className={`absolute right-1/2 top-[11px] h-[2px] w-full ${done ? "bg-ink" : "bg-grey-200"}`} />}
-                <span className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full ${done ? "bg-lime text-ink ring-1 ring-ink" : "bg-grey-200 text-grey-400"}`}>
+                <span className={`relative z-10 flex h-6 w-6 items-center justify-center rounded-full ${done ? "bg-point text-on-point ring-1 ring-ink" : "bg-grey-200 text-grey-400"}`}>
                   {done ? <CheckCircle2 size={16} /> : <span className="h-2 w-2 rounded-full bg-white" />}
                 </span>
                 <span className={`mt-1.5 text-[12px] font-semibold ${done ? "text-ink" : "text-grey-400"}`}>{s}</span>
@@ -583,7 +583,7 @@ function PayRow({ k, v }: { k: string; v: string }) {
 function NextRoundBanner({ round, onClick }: { round: number; onClick: () => void }) {
   return (
     <button onClick={onClick} className="mt-3 flex w-full items-center gap-3.5 rounded-[20px] bg-ink p-4 text-left text-white transition active:scale-[0.99]">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime text-ink">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-point text-on-point">
         <Plus size={22} />
       </span>
       <span className="min-w-0 flex-1">
@@ -599,7 +599,7 @@ function NextRoundBanner({ round, onClick }: { round: number; onClick: () => voi
 function VoucherCard({ voucher: v, ownerName, isOwner }: { voucher: FundingVoucher; ownerName: string; isOwner: boolean }) {
   if (!isOwner)
     return (
-      <div className="rounded-[20px] border border-ink bg-lime-soft p-5 text-center">
+      <div className="rounded-[20px] border border-ink bg-point-soft p-5 text-center">
         <p className="text-4xl">🎁</p>
         <p className="mt-2 text-[17px] font-extrabold text-ink">모두의 마음이 {ownerName}님께 전달됐어요</p>
         <p className="mt-1 text-[14px] text-grey-600">모인 선물을 모바일 상품권으로 받기로 했어요 · 함께해주셔서 고마워요</p>
@@ -608,7 +608,7 @@ function VoucherCard({ voucher: v, ownerName, isOwner }: { voucher: FundingVouch
   return (
     <div className="rounded-[20px] border border-line bg-white p-5">
       <div className="flex items-center gap-2">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime text-ink">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-point text-on-point">
           <Smartphone size={18} />
         </span>
         <span className="text-[16px] font-extrabold text-ink">모바일 상품권 전환을 신청했어요</span>

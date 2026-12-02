@@ -88,7 +88,7 @@ function PhoneMockup() {
             {/* 상품 카드 */}
             <div className="mt-3 rounded-2xl bg-white p-3.5 shadow-sm">
               <div className="flex items-center gap-3">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-lime-soft to-white text-[30px]">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-point-soft to-white text-[30px]">
                   🤖
                 </div>
                 <div className="min-w-0">
@@ -152,7 +152,7 @@ function Bubble({ who, text, right = false }: { who: string; text: string; right
 
 function Hero() {
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-lime-soft via-white to-white px-6 pb-16 pt-14">
+    <section className="relative overflow-hidden bg-gradient-to-b from-point-soft via-white to-white px-6 pb-16 pt-14">
       <Reveal>
         <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[13px] font-bold text-ink shadow-sm">
           <Gift size={14} strokeWidth={2.5} /> 링크 하나로 모으는 위시리스트
@@ -284,13 +284,13 @@ function Compare() {
 const POINTS = [
   {
     icon: Link2,
-    tone: "bg-lime-soft text-ink",
+    tone: "bg-point-soft text-ink",
     title: "그룹 경계 없이 하나로 통합",
     body: "단톡방마다 따로 말할 필요 없이, 링크 하나만 공유하면 모든 지인의 마음이 하나로 모여요.",
   },
   {
     icon: Wallet,
-    tone: "bg-lime-soft text-ink",
+    tone: "bg-point-soft text-ink",
     title: "주는 사람은 부담 Zero",
     body: "친구는 앱 설치·회원가입 없이 1만 원, 3만 원, 5만 원 원하는 만큼만 30초 만에 보탤 수 있어요.",
     chips: ["1만 원", "3만 원", "5만 원"],
@@ -337,7 +337,7 @@ function Solution() {
                       {c}
                     </span>
                   ))}
-                  <span className="rounded-full bg-lime px-3 py-1 text-[13px] font-bold text-ink">30초</span>
+                  <span className="rounded-full bg-point px-3 py-1 text-[13px] font-bold text-on-point">30초</span>
                 </div>
               )}
             </div>
@@ -406,7 +406,7 @@ function Stories() {
         </SectionTitle>
         <div className="mt-5 flex flex-wrap gap-2">
           {TAGS.map((t) => (
-            <span key={t} className="rounded-full bg-lime-soft px-3.5 py-1.5 text-[14px] font-semibold text-ink">
+            <span key={t} className="rounded-full bg-point-soft px-3.5 py-1.5 text-[14px] font-semibold text-ink">
               {t}
             </span>
           ))}

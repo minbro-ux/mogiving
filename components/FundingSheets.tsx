@@ -127,7 +127,7 @@ export function ParticipateSheet({
         }
       >
         <div className="flex flex-col items-center pb-2 pt-6 text-center">
-          <span className="flex h-16 w-16 -rotate-6 animate-pop items-center justify-center rounded-2xl bg-lime text-ink">
+          <span className="flex h-16 w-16 -rotate-6 animate-pop items-center justify-center rounded-2xl bg-point text-on-point">
             <Clock size={30} strokeWidth={2.5} />
           </span>
           <p className="eyebrow mt-5 text-[11px] text-grey-500">Deposit Pending</p>
@@ -216,7 +216,7 @@ export function ParticipateSheet({
             <div className="mb-3 flex items-center justify-between">
               <span className="eyebrow text-[11px] text-ink">1 Piece = {shortWon(pieces.unit)}</span>
               <span className="text-[12px] font-semibold text-grey-500">
-                <span className="mr-1 inline-block h-2.5 w-2.5 rounded-[3px] bg-lime align-middle ring-1 ring-ink/20" />
+                <span className="mr-1 inline-block h-2.5 w-2.5 rounded-[3px] bg-point align-middle ring-1 ring-ink/20" />
                 채워진 조각 {pieces.filled}
               </span>
             </div>
@@ -330,7 +330,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
       type="button"
       onClick={onClick}
       aria-pressed={on}
-      className={`rounded-full border px-3.5 py-2 text-[13px] font-bold transition ${on ? "border-ink bg-lime text-ink" : "border-line bg-white text-grey-700 active:bg-grey-100"}`}
+      className={`rounded-full border px-3.5 py-2 text-[13px] font-bold transition ${on ? "border-ink bg-point text-on-point" : "border-line bg-white text-grey-700 active:bg-grey-100"}`}
     >
       {children}
     </button>

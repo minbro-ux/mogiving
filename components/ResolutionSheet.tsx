@@ -177,7 +177,7 @@ export function ResolutionSheet({
     return (
       <BottomSheet open={open} onClose={onClose} hideClose footer={<Button onClick={onClose}>확인</Button>}>
         <div className="flex flex-col items-center pb-4 pt-6 text-center">
-          <span className="flex h-16 w-16 -rotate-6 animate-pop items-center justify-center rounded-2xl bg-lime text-ink">
+          <span className="flex h-16 w-16 -rotate-6 animate-pop items-center justify-center rounded-2xl bg-point text-on-point">
             <Clock size={30} strokeWidth={2.5} />
           </span>
           <h2 className="mt-5 text-[21px] font-extrabold text-ink">입금을 확인하고 있어요</h2>
@@ -272,7 +272,7 @@ export function ResolutionSheet({
             <button
               key={t}
               onClick={() => setVoucherType(t)}
-              className={`rounded-xl border px-3 py-3 text-[14px] font-bold ${voucherType === t ? "border-ink bg-lime text-ink" : "border-line bg-white text-grey-700 active:bg-grey-100"}`}
+              className={`rounded-xl border px-3 py-3 text-[14px] font-bold ${voucherType === t ? "border-ink bg-point text-on-point" : "border-line bg-white text-grey-700 active:bg-grey-100"}`}
             >
               {t}
             </button>
@@ -311,7 +311,7 @@ export function ResolutionSheet({
       {errorBox}
       <ProductRow product={product} />
 
-      <div className="mt-4 flex items-center gap-2.5 rounded-xl bg-lime-soft px-4 py-3 text-[13px] text-grey-700">
+      <div className="mt-4 flex items-center gap-2.5 rounded-xl bg-point-soft px-4 py-3 text-[13px] text-grey-700">
         <Truck size={17} className="shrink-0 text-ink" />
         {product.mall}에서 주문해 입력한 주소로 실물 배송돼요
       </div>
@@ -336,7 +336,7 @@ function ChoiceCard({ icon, title, body, action }: { icon: React.ReactNode; titl
   return (
     <div className="mt-3 rounded-2xl border border-line bg-white p-4">
       <p className="flex items-center gap-2 text-[16px] font-bold text-grey-900">
-        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime text-ink">{icon}</span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-point text-on-point">{icon}</span>
         {title}
       </p>
       <p className="mt-2 text-[14px] leading-relaxed text-grey-600">{body}</p>

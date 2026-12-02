@@ -40,7 +40,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
           </button>
         )}
         <h1 className="font-display text-[20px] font-black tracking-[-0.04em] text-ink">mogiving</h1>
-        <span className="ml-1 rounded-full bg-lime px-2 py-[2px] font-display text-[10px] font-extrabold tracking-[0.08em] text-ink">WISHLIST</span>
+        <span className="ml-1 rounded-full bg-point px-2 py-[2px] font-display text-[10px] font-extrabold tracking-[0.08em] text-on-point">WISHLIST</span>
       </header>
 
       {/* 히어로 */}
@@ -49,7 +49,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
         <h2 className="mt-2 text-[30px] font-extrabold leading-[1.18] tracking-[-0.04em] text-ink">
           갖고 싶은 거,
           <br />
-          친구들이 <span className="relative inline-block"><span className="relative z-10">한 조각씩</span><span className="absolute inset-x-[-2px] bottom-[3px] z-0 h-[11px] bg-lime" aria-hidden /></span>.
+          친구들이 <span className="relative inline-block"><span className="relative z-10">한 조각씩</span><span className="absolute inset-x-[-2px] bottom-[3px] z-0 h-[11px] bg-point" aria-hidden /></span>.
         </h2>
         <p className="mt-3 text-[15px] leading-relaxed text-grey-600">고르고, 이름이랑 날짜만 쓰면 끝. 10초면 내 위시리스트 링크가 나와요.</p>
         <ol className="mt-5 grid grid-cols-3 gap-2">
@@ -71,7 +71,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
               key={c}
               onClick={() => setCategory(c)}
               aria-pressed={on}
-              className={`shrink-0 rounded-full border px-4 py-2 text-[14px] font-bold transition ${on ? "border-ink bg-lime text-ink" : "border-line bg-white text-grey-600"}`}
+              className={`shrink-0 rounded-full border px-4 py-2 text-[14px] font-bold transition ${on ? "border-ink bg-point text-on-point" : "border-line bg-white text-grey-600"}`}
             >
               {c}
             </button>
@@ -287,7 +287,7 @@ function ProductCard({ product: p, onClick }: { product: Product; onClick: () =>
     <button onClick={onClick} className="overflow-hidden rounded-2xl border border-line bg-white text-left transition active:scale-[0.98]">
       <div className="relative">
         <ProductThumb product={p} size="lg" className="!rounded-none !text-[64px]" />
-        {tag && <span className="absolute left-2.5 top-2.5 -rotate-3 rounded-md bg-lime px-1.5 py-[2px] font-display text-[10px] font-black tracking-[0.06em] text-ink">{tag}</span>}
+        {tag && <span className="absolute left-2.5 top-2.5 -rotate-3 rounded-md bg-point px-1.5 py-[2px] font-display text-[10px] font-black tracking-[0.06em] text-on-point">{tag}</span>}
         <span className="absolute bottom-2.5 left-2.5 rounded-full bg-ink px-2 py-[3px] font-display text-[10px] font-extrabold tracking-[0.04em] text-white">
           {total} PIECES
         </span>
@@ -381,7 +381,7 @@ function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product 
         <div className="text-right">
           <p className="font-display text-[10px] font-extrabold tracking-[0.12em] text-white/60">PIECE</p>
           <p className="font-display text-[20px] font-black">
-            <span className="text-lime">{shortWon(unit)}</span> × {total}
+            <span className="text-point">{shortWon(unit)}</span> × {total}
           </p>
         </div>
       </div>
@@ -400,7 +400,7 @@ function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product 
               type="button"
               aria-pressed={occasion === x.id}
               onClick={() => setOccasion(x.id)}
-              className={`h-9 rounded-full border px-3.5 text-[14px] font-bold transition ${occasion === x.id ? "border-ink bg-lime text-ink" : "border-line bg-white text-grey-600"}`}
+              className={`h-9 rounded-full border px-3.5 text-[14px] font-bold transition ${occasion === x.id ? "border-ink bg-point text-on-point" : "border-line bg-white text-grey-600"}`}
             >
               {x.label}
             </button>

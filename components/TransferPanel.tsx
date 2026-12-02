@@ -67,7 +67,7 @@ export function TransferPanel({ amount, depositCode, onToast }: { amount: number
         <span className="absolute -right-2 -top-2 rotate-12 rounded-md bg-coral px-2 py-1 font-display text-[10px] font-black tracking-[0.08em] text-white">MUST</span>
         <p className="eyebrow text-[11px] text-white/60">03 · 받는 분 통장 표시</p>
         <div className="mt-2.5 flex items-center gap-3">
-          <p className="flex-1 rounded-xl bg-lime px-4 py-3 text-center font-display text-[30px] font-black leading-none tracking-[0.02em] text-ink" aria-label={`입금 코드 ${depositCode}`}>
+          <p className="flex-1 rounded-xl bg-point px-4 py-3 text-center font-display text-[30px] font-black leading-none tracking-[0.02em] text-on-point" aria-label={`입금 코드 ${depositCode}`}>
             {depositCode}
           </p>
           <CopyChip dark done={copied === "code"} onClick={() => copy("code", depositCode, `입금 코드 ${depositCode}를 복사했어요`)}>
@@ -75,7 +75,7 @@ export function TransferPanel({ amount, depositCode, onToast }: { amount: number
           </CopyChip>
         </div>
         <p className="mt-3 text-[13px] font-medium leading-relaxed text-white/85">
-          송금하실 때 <b className="text-lime">&lsquo;받는 분에게 표시&rsquo;</b>에 위 코드를 꼭 붙여넣어 주세요! 그래야 다른 선물과 구분되어 조각과 롤링페이퍼가 정확히 반영됩니다.
+          송금하실 때 <b className="text-point">&lsquo;받는 분에게 표시&rsquo;</b>에 위 코드를 꼭 붙여넣어 주세요! 그래야 다른 선물과 구분되어 조각과 롤링페이퍼가 정확히 반영됩니다.
         </p>
       </section>
 
@@ -94,7 +94,7 @@ function CopyChip({ children, onClick, done, dark = false }: { children: React.R
       type="button"
       onClick={onClick}
       className={`inline-flex h-10 shrink-0 items-center gap-1 rounded-xl px-3 text-[13px] font-bold transition active:scale-95 ${
-        dark ? "bg-white text-ink" : done ? "bg-lime text-ink" : "bg-ink text-white"
+        dark ? "bg-white text-ink" : done ? "bg-point text-on-point" : "bg-ink text-white"
       }`}
     >
       {done ? <Check size={14} strokeWidth={3} /> : <Copy size={14} />}

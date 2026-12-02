@@ -333,14 +333,14 @@ export function StakeCardSheet({
           {stakes.length > top.length && <p className="mt-1.5 text-[12px] text-grey-500">외 {stakes.length - top.length}명</p>}
 
           {/* 모인 선물 요약: 금액은 '비율·금액 표시' 스위치를 따른다 (SNS 공유용 카드) */}
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-lime-soft px-3 py-2.5">
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-point-soft px-3 py-2.5">
             <div className="min-w-0">
               <p className="eyebrow text-[10px] text-ink">Pieces Filled</p>
               <p className="text-[13px] font-bold text-grey-900">
                 {funding.participants.length}명의 마음 · {showPct ? `총 ${won(sumAmount(funding.participants))}` : "100% 완성"}
               </p>
             </div>
-            <span className="shrink-0 rounded-full bg-lime px-2 py-[3px] font-display text-[11px] font-black text-ink">COMPLETE</span>
+            <span className="shrink-0 rounded-full bg-point px-2 py-[3px] font-display text-[11px] font-black text-on-point">COMPLETE</span>
           </div>
 
           <div className="mt-3 flex items-center justify-between border-t border-dashed border-grey-200 pt-3 text-[11px] text-grey-500">

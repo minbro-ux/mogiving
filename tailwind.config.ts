@@ -2,8 +2,31 @@ import type { Config } from "tailwindcss";
 
 /**
  * 모기빙 브랜드 토큰 (1020 취향 편집숍 무드)
- * canvas: 화면 배경 · ink: 메인 텍스트·핵심 CTA · lime: 시그니처 포인트(글자는 ink) · coral: D-Day·마감 임박 보조 포인트 · line: 1px 테두리
+ * canvas: 화면 배경 · ink: 메인 텍스트·핵심 CTA · point: 시그니처 포인트(캔들 옐로우, 위 글자 색은 on-point로 자동 결정) · coral: D-Day·마감 임박 보조 포인트 · line: 1px 테두리
  */
+/** 시그니처 포인트 컬러. 이 값만 바꾸면 버튼·탭·뱃지·조각·스탬프가 함께 바뀐다 */
+const POINT = "#FFD600";
+const POINT_SOFT = "#FFF6C2";
+
+/** WCAG 상대 휘도 */
+function luminance(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** 배경 위에서 대비가 더 큰 글자색 (#111111 또는 #FFFFFF) */
+function readableOn(bg: string, dark = "#111111", light = "#FFFFFF") {
+  const L = luminance(bg);
+  const contrast = (fg: string) => {
+    const F = luminance(fg);
+    return (Math.max(L, F) + 0.05) / (Math.min(L, F) + 0.05);
+  };
+  return contrast(dark) >= contrast(light) ? dark : light;
+}
+
 const config: Config = {
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
   theme: {
@@ -13,7 +36,8 @@ const config: Config = {
         surface: "#FFFFFF",
         ink: "#111111",
         line: "#EAECEF",
-        lime: { DEFAULT: "#C8FF00", soft: "#F1FFC2" },
+        point: { DEFAULT: POINT, soft: POINT_SOFT },
+        "on-point": readableOn(POINT),
         coral: { DEFAULT: "#FF4D37", soft: "#FFECE9" },
         // 중립 그레이 (푸른 기가 없는 에디토리얼 톤)
         grey: {
