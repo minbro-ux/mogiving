@@ -42,7 +42,7 @@ export const alertVoucherRequested = (shareId: string, productName: string, r: V
     sendTelegramAlert(voucherRequestedMessage({ shareId, productName, name: r.name, phone: r.phone, amount: r.amount, collected: r.collected, voucherType: r.type })),
   );
 
-/** 🆕 신규 공동 선물 생성. 목표 금액·마감일은 서버가 저장한 값으로 보고한다 */
+/** 🎁 새 위시리스트 생성. 목표 금액·마감일은 서버가 저장한 값으로 보고한다 */
 export const alertGiftCreated = (shareId: string) =>
   safely("신규 공동 선물", async () => {
     const ops = await getShareForOps(shareId);

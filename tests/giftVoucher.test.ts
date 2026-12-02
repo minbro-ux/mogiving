@@ -265,6 +265,6 @@ describe("텔레그램 알림", () => {
     const v = t.voucherRequestedMessage({ shareId: "abcdefg", productName: "에어팟", name: "민수", phone: "010-1111-2222", amount: 4_000, collected: 4_200, voucherType: "스타벅스 e카드" });
     for (const s of ["[🎁 모바일 상품권 전환 신청]", "민수 / 010-1111-2222", "4,000원", "스타벅스 e카드"]) assert.ok(v.includes(s), s);
     const c = t.giftCreatedMessage({ shareId: "abcdefg", ownerName: "민수", productName: "에어팟", goal: 210_000, deadline: Date.now() });
-    for (const s of ["[🆕 신규 공동 선물 생성]", "개설자: 민수", "에어팟", "210,000원"]) assert.ok(c.includes(s), s);
+    for (const s of ["[🎁 새 위시리스트 생성]", "받는 사람: 민수", "선물 상품: 에어팟", "목표 금액: 210,000원", "마감일: ", "바로 확인: https://mogiving.app/f/abcdefg"]) assert.ok(c.includes(s), s);
   });
 });

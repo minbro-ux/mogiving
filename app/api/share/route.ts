@@ -24,7 +24,8 @@ export async function POST(req: NextRequest) {
   const prev = typeof body.prev?.id === "string" && typeof body.prev?.key === "string" ? { id: body.prev.id, key: body.prev.key } : undefined;
   try {
     const saved = await saveShare(body.payload, prev, body.shipping);
-    if (saved.created) await alertGiftCreated(saved.id);
+    // 알림 실패는 위시리스트 생성 결과에 영향을 주지 않는다 (alertGiftCreated도 예외를 던지지 않지만 한 번 더 막는다)
+    if (saved.created) await alertGiftCreated(saved.id).catch((e) => console.error("[api/share] 생성 알림 실패", { error: e instanceof Error ? e.message : String(e) }));
     // 응답에는 id·key만 담는다 (배송지는 되돌려주지 않음)
     return NextResponse.json({ id: saved.id, key: saved.key });
   } catch {
