@@ -193,8 +193,8 @@ export function ProductThumb({ product, size = "md", className = "" }: { product
           alt={product.name}
           referrerPolicy="no-referrer"
           onError={() => setBrokenSrc(src)}
-          // 큐레이션 상품은 흰 배경 공식 누끼 이미지: 4:3 등 비율이 달라도 잘리지 않게 contain, 흰 배경은 썸네일 배경색에 섞는다
-          className={`h-full w-full ${product.curated ? "object-contain mix-blend-multiply" : "object-cover"}`}
+          // 큐레이션 상품은 흰 배경 공식 누끼 이미지: 4:3 등 비율이 달라도 잘리지 않게 contain + 둘레 여백, 흰 배경은 썸네일 배경색에 섞는다
+          className={`h-full w-full ${product.curated ? "object-contain p-[8%] mix-blend-multiply" : "object-cover"}`}
         />
       ) : usesMallThumb(product) ? (
         <MallThumb mall={product.mall} compact={size === "sm" || size === "md"} />

@@ -224,13 +224,13 @@ function PhotoUpload({ product, onChange, notice, onNotice }: { product: Product
           className="flex w-full flex-col items-center justify-center gap-1.5 rounded-[20px] border-2 border-dashed border-grey-200 bg-grey-50 px-4 py-7 text-center transition active:bg-grey-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
         >
           <Camera size={24} className="text-grey-400" />
-          <span className="text-[15px] font-semibold text-grey-800">상품 화면 캡처 업로드</span>
-          <span className="text-[13px] text-grey-500">또는 {pasteKey}로 붙여넣기</span>
+          <span className="text-[15px] font-semibold text-grey-800">상품 사진 올리기</span>
+          <span className="text-[13px] text-grey-500">갤러리에서 고르거나 {pasteKey}로 붙여넣기 · JPG·PNG·WEBP</span>
           <span className="mt-1 text-[12px] text-grey-400">올리지 않으면 쇼핑몰 기본 이미지로 보여요</span>
         </button>
       )}
-      {/* capture 속성을 넣지 않아야 모바일에서 카메라가 아닌 사진 보관함/갤러리가 바로 열린다 */}
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
+      {/* capture 속성을 넣지 않아야 모바일에서 카메라가 아닌 사진 보관함/갤러리가 바로 열린다. iPhone HEIC 사진은 accept에 맞춰 JPEG로 바뀌어 들어온다 */}
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onFile} />
       {notice && (
         <p role="status" className={`mt-2 text-[13px] ${notice.ok ? "text-ink" : "text-coral"}`}>
           {notice.text}

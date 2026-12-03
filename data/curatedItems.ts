@@ -1,13 +1,14 @@
 import type { Product } from "@/lib/types";
 
 /**
- * 1020·대학생 타깃 '원클릭 큐레이션 15선'.
+ * 1020·대학생 타깃 '원클릭 큐레이션'.
  * 상품을 고르고 이름·날짜만 넣으면 10초 만에 위시리스트 링크가 만들어진다 (components/ShopScreen.tsx).
  *
  * - price: 선물 가격(원가). 선물 총액은 여기에 플랫폼 수수료 5%를 더한 금액이다 (lib/fee.ts goalWithFee)
  * - pieceUnit: 1조각 단가 (1만 원 또는 2만 원). 조각 수 = 선물 총액 ÷ 단가 (올림)
  * - url: 운영자가 실물을 발주할 때 여는 구매처 (관리자 화면 '상품 구매하러 가기')
- * - 사진이 없으면 이모지 썸네일(bg 배경)로 보인다. 사진을 넣을 때는 흰 배경 누끼를 public/images에 두고 imageUrl을 채운다
+ * - imageUrl: 공식몰 대표 사진을 public/images/curated/<id>.jpg로 저장해 연결한다 (흰 배경으로 정리, 외부 CDN 핫링크 금지).
+ *   사진이 없거나 불러오지 못하면 이모지 썸네일(bg 배경)로 보인다
  */
 
 export const CURATED_CATEGORIES = ["전체", "테크", "향수/뷰티", "패션/잡화", "리빙/취향"] as const;
@@ -29,6 +30,7 @@ const SEEDS: CuratedSeed[] = [
     category: "테크",
     mall: "Apple Store",
     url: "https://www.apple.com/kr/shop/buy-airpods/airpods-5",
+    imageUrl: "/images/curated/c16.jpg",
     tag: "BEST",
   },
   {
@@ -42,6 +44,7 @@ const SEEDS: CuratedSeed[] = [
     category: "테크",
     mall: "Apple Store",
     url: "https://www.apple.com/kr/shop/buy-airpods/airpods-5",
+    imageUrl: "/images/curated/c17.jpg",
   },
   {
     id: "c02",
@@ -54,6 +57,7 @@ const SEEDS: CuratedSeed[] = [
     category: "테크",
     mall: "Apple Store",
     url: "https://www.apple.com/kr/airpods/",
+    imageUrl: "/images/curated/c02.jpg",
   },
   {
     id: "c03",
@@ -79,6 +83,7 @@ const SEEDS: CuratedSeed[] = [
     category: "테크",
     mall: "Apple Store",
     url: "https://www.apple.com/kr/shop/buy-watch/apple-watch-se",
+    imageUrl: "/images/curated/c04.jpg",
     options: ["40mm 미드나이트", "40mm 스타라이트", "44mm 미드나이트", "44mm 스타라이트"],
   },
   {
@@ -92,6 +97,7 @@ const SEEDS: CuratedSeed[] = [
     category: "테크",
     mall: "Logitech",
     url: "https://www.logitech.com/ko-kr/products/mice/mx-master-3s.html",
+    imageUrl: "/images/curated/c05.jpg",
     options: ["그래파이트", "페일 그레이"],
   },
 
@@ -107,6 +113,7 @@ const SEEDS: CuratedSeed[] = [
     category: "향수/뷰티",
     mall: "탬버린즈 공식몰",
     url: "https://www.tamburins.com/",
+    imageUrl: "/images/curated/c06.jpg",
     options: ["카모", "이브닝글로우"],
     tag: "HOT",
   },
@@ -172,6 +179,7 @@ const SEEDS: CuratedSeed[] = [
     category: "패션/잡화",
     mall: "STÜSSY",
     url: "https://kr.stussy.com/",
+    imageUrl: "/images/curated/c11.jpg",
     options: ["블랙 / S", "블랙 / M", "블랙 / L", "블랙 / XL", "애쉬 헤더 / S", "애쉬 헤더 / M", "애쉬 헤더 / L", "애쉬 헤더 / XL"],
   },
   {
@@ -185,6 +193,7 @@ const SEEDS: CuratedSeed[] = [
     category: "패션/잡화",
     mall: "SALOMON",
     url: "https://salomon.co.kr/",
+    imageUrl: "/images/curated/c12.jpg",
     options: ["230", "235", "240", "245", "250", "255", "260", "265", "270", "275", "280", "285", "290"],
   },
   {
@@ -198,6 +207,7 @@ const SEEDS: CuratedSeed[] = [
     category: "패션/잡화",
     mall: "브랜드 공식몰",
     url: "https://www.musinsa.com/",
+    imageUrl: "/images/curated/c13.jpg",
     options: ["마뗑킴 카드지갑", "아페쎄 카드지갑"],
   },
 
@@ -213,6 +223,7 @@ const SEEDS: CuratedSeed[] = [
     category: "리빙/취향",
     mall: "Marshall",
     url: "https://www.marshall.com/kr/ko/",
+    imageUrl: "/images/curated/c14.jpg",
     options: ["블랙 앤 브라스", "크림"],
   },
   {
@@ -226,6 +237,7 @@ const SEEDS: CuratedSeed[] = [
     category: "리빙/취향",
     mall: "브랜드 공식몰",
     url: "https://www.instax.co.kr/",
+    imageUrl: "/images/curated/c15.jpg",
     options: ["코닥 미니샷", "인스탁스"],
   },
 ];

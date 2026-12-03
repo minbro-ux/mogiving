@@ -80,10 +80,10 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
         })}
       </div>
 
-      {/* 큐레이션 15선 */}
+      {/* 큐레이션 N선 (전체 큐레이션 개수) */}
       <section className="px-5 pt-2">
         <div className="mb-3 flex items-baseline justify-between">
-          <p className="text-[17px] font-extrabold tracking-[-0.02em] text-ink">요즘 갖고 싶은 15선</p>
+          <p className="text-[17px] font-extrabold tracking-[-0.02em] text-ink">요즘 갖고 싶은 {CURATED_ITEMS.length}선</p>
           <span className="font-display text-[12px] font-extrabold text-grey-400">{String(list.length).padStart(2, "0")} ITEMS</span>
         </div>
         <div className="grid grid-cols-2 gap-x-3 gap-y-3">
@@ -283,7 +283,7 @@ function pieceLabel(p: Product) {
 
 function ProductCard({ product: p, onClick }: { product: Product; onClick: () => void }) {
   const tag = CURATED_TAGS[p.id];
-  const { unit, total } = pieceLabel(p);
+  const { total } = pieceLabel(p);
   return (
     <button onClick={onClick} className="overflow-hidden rounded-2xl border border-line bg-white text-left transition active:scale-[0.98]">
       <div className="relative">
@@ -297,9 +297,6 @@ function ProductCard({ product: p, onClick }: { product: Product; onClick: () =>
         <p className="truncate font-display text-[10px] font-extrabold uppercase tracking-[0.1em] text-grey-500">{p.brand}</p>
         <p className="mt-1 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-snug text-ink">{p.name}</p>
         <p className="mt-1.5 font-display text-[17px] font-black tracking-[-0.02em] text-ink">{won(p.price)}</p>
-        <p className="mt-0.5 text-[11px] font-medium text-grey-500">
-          1조각 {shortWon(unit)} × {total}
-        </p>
       </div>
     </button>
   );
