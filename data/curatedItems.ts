@@ -17,18 +17,31 @@ type CuratedSeed = Omit<Product, "curated" | "mall"> & { mall?: string; category
 
 const SEEDS: CuratedSeed[] = [
   /* ---------------------------------- 테크 ---------------------------------- */
+  // 에어팟 4(c01)를 2026-12-03 에어팟 5로 교체. c01은 기존 공유 링크 복원용으로 lib/mock.ts LEGACY_PRODUCTS에 남겨 두었다
   {
-    id: "c01",
-    brand: "Apple",
-    name: "애플 에어팟 4 (액티브 노이즈 캔슬링)",
-    price: 269_000,
+    id: "c16",
+    brand: "APPLE",
+    name: "애플 에어팟 5 (USB-C 충전 케이스)",
+    price: 199_000, // 선물 총액 209,000원 → 1만 원 × 21조각
     pieceUnit: 10_000,
     emoji: "🎧",
     bg: "#EEF0F2",
     category: "테크",
     mall: "Apple Store",
-    url: "https://www.apple.com/kr/shop/buy-airpods/airpods-4",
+    url: "https://www.apple.com/kr/shop/buy-airpods/airpods-5",
     tag: "BEST",
+  },
+  {
+    id: "c17",
+    brand: "APPLE",
+    name: "애플 에어팟 5 (무선 충전 케이스)",
+    price: 229_000, // 선물 총액 240,500원 → 1만 원 × 25조각 (마지막 조각 500원)
+    pieceUnit: 10_000,
+    emoji: "🎧",
+    bg: "#EEF0F2",
+    category: "테크",
+    mall: "Apple Store",
+    url: "https://www.apple.com/kr/shop/buy-airpods/airpods-5",
   },
   {
     id: "c02",

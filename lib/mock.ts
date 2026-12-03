@@ -9,6 +9,19 @@ import type { Funding, Participant, Product, ShippingAddress } from "./types";
  */
 const LEGACY_PRODUCTS: Product[] = [
   {
+    // 2026-12-03 큐레이션에서 에어팟 5(c16·c17)로 교체. 이미 만들어진 c01 링크 복원용
+    id: "c01",
+    brand: "Apple",
+    name: "애플 에어팟 4 (액티브 노이즈 캔슬링)",
+    price: 269_000,
+    pieceUnit: 10_000,
+    emoji: "🎧",
+    bg: "#EEF0F2",
+    category: "테크",
+    mall: "Apple Store",
+    url: "https://www.apple.com/kr/shop/buy-airpods/airpods-4",
+  },
+  {
     id: "p23",
     brand: "STONE ISLAND",
     name: "스톤아일랜드 래글런 슬리브 오버사이즈 핏 크루넥 스웨트셔츠 (6100008 오가닉 코튼 플리스)",
