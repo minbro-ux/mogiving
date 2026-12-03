@@ -7,7 +7,7 @@ import { createFunding } from "@/lib/mock";
 import { firstAvailableOption } from "@/lib/options";
 import { type ParsedLink, linkKey, parseLinkInput } from "@/lib/crawl";
 import { goalWithFee } from "@/lib/fee";
-import { shortWon, won } from "@/lib/format";
+import { won } from "@/lib/format";
 import { pieceInfo } from "@/lib/pieces";
 import { FUNDING_PERIOD_DAYS } from "@/lib/policy";
 import { type FundingPurpose, purposePreset } from "@/lib/purpose";
@@ -275,7 +275,7 @@ export function NextWishSheet({
 
 /* ------------------------- 큐레이션 카드 & 원클릭 생성 시트 ------------------------- */
 
-/** "1만 원 × 29조각" (선물 총액 = 가격 + 수수료 5% 기준) */
+/** 카드 뱃지의 총 조각 수 (선물 총액 = 가격 + 수수료 5% 기준) */
 function pieceLabel(p: Product) {
   const { unit, total } = pieceInfo(goalWithFee(p.price), 0, p.pieceUnit);
   return { unit, total };
@@ -336,7 +336,6 @@ function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product 
   useEffect(() => setRange({ min: ymd(Date.now() + DAY), max: ymd(Date.now() + MAX_DAYS * DAY) }), []);
 
   if (!p) return null;
-  const { unit, total } = pieceLabel(p);
   const name = ownerName.trim();
   const validDate = !!range && date >= range.min && date <= range.max;
   const ready = !!name && validDate && optionReady(option, p.options) && agreed;
@@ -376,12 +375,6 @@ function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product 
         <div>
           <p className="font-display text-[10px] font-extrabold tracking-[0.12em] text-white/60">PRICE</p>
           <p className="font-display text-[20px] font-black">{won(p.price)}</p>
-        </div>
-        <div className="text-right">
-          <p className="font-display text-[10px] font-extrabold tracking-[0.12em] text-white/60">PIECE</p>
-          <p className="font-display text-[20px] font-black">
-            <span className="text-point">{shortWon(unit)}</span> × {total}
-          </p>
         </div>
       </div>
       <FeeSummary basePrice={p.price} />
