@@ -174,7 +174,18 @@ export function PieceGrid({ total, filled, selected = 0, dark = false }: { total
 
 /* ------------------------------- Product image ------------------------------- */
 
-export function ProductThumb({ product, size = "md", className = "" }: { product: Product; size?: "sm" | "md" | "lg" | "xl"; className?: string }) {
+export function ProductThumb({
+  product,
+  size = "md",
+  className = "",
+  imgClassName,
+}: {
+  product: Product;
+  size?: "sm" | "md" | "lg" | "xl";
+  className?: string;
+  /** 큐레이션 사진의 안쪽 여백 등 (기본 p-[8%]) */
+  imgClassName?: string;
+}) {
   const S = {
     sm: "h-12 w-12 rounded-xl text-2xl",
     md: "h-16 w-16 rounded-2xl text-3xl",
@@ -194,7 +205,7 @@ export function ProductThumb({ product, size = "md", className = "" }: { product
           referrerPolicy="no-referrer"
           onError={() => setBrokenSrc(src)}
           // 큐레이션 상품은 흰 배경 공식 누끼 이미지: 4:3 등 비율이 달라도 잘리지 않게 contain + 둘레 여백, 흰 배경은 썸네일 배경색에 섞는다
-          className={`h-full w-full ${product.curated ? "object-contain p-[8%] mix-blend-multiply" : "object-cover"}`}
+          className={`h-full w-full ${product.curated ? `object-contain mix-blend-multiply ${imgClassName ?? "p-[8%]"}` : "object-cover"}`}
         />
       ) : usesMallThumb(product) ? (
         <MallThumb mall={product.mall} compact={size === "sm" || size === "md"} />

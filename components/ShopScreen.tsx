@@ -287,7 +287,7 @@ function ProductCard({ product: p, onClick }: { product: Product; onClick: () =>
   return (
     <button onClick={onClick} className="overflow-hidden rounded-2xl border border-line bg-white text-left transition active:scale-[0.98]">
       <div className="relative">
-        <ProductThumb product={p} size="lg" className="!rounded-none !text-[64px]" />
+        <ProductThumb product={p} size="lg" className="!aspect-square !rounded-none !text-[64px]" imgClassName="p-6" />
         {tag && <span className="absolute left-2.5 top-2.5 -rotate-3 rounded-md bg-point px-1.5 py-[2px] font-display text-[10px] font-black tracking-[0.06em] text-on-point">{tag}</span>}
         <span className="absolute bottom-2.5 left-2.5 rounded-full bg-ink px-2 py-[3px] font-display text-[10px] font-extrabold tracking-[0.04em] text-white">
           {total} PIECES
