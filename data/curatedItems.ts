@@ -9,7 +9,9 @@ import type { Product } from "@/lib/types";
  * - 상품 하나 = 메인 카드 하나. 가격이 다른 구성·색상은 options로 묶는다 (카드에는 가장 낮은 가격 "199,000원~")
  * - price: 선물 가격(원가). 옵션이 있으면 옵션별 price가 우선한다.
  *   선물 총액은 여기에 플랫폼 수수료 5%를 더해 100원 단위로 올린 금액 (lib/fee.ts goalWithFee)
- * - pieceUnit: 1조각 단가 (1만 원 또는 2만 원). 조각 수 = 선물 총액 ÷ 단가 (올림, 최대 50조각이 넘지 않게 단가를 고른다)
+ * - pieceUnit: 1조각 단가. 조각 수 = 선물 총액 ÷ 단가 (올림). 옵션 중 가장 비싼 것도 50조각을 넘지 않는
+ *   가장 작은 단가를 lib/pieces.ts 단가 후보(1만·2만·3만·5만·10만 원 …)에서 고른다 (tests/curatedItems.test.ts가 확인).
+ *   1회 최대 선물 금액(5만 원)을 넘는 단가는 조각 선택이 막히므로, 꼭 필요한 옵션에만 option.pieceUnit으로 따로 준다
  * - url / purchaseUrl: 운영자가 실물을 발주할 때 여는 구매처 (관리자 화면 '상품 구매하러 가기')
  * - imageUrl: 공식몰 대표 사진을 public/images/curated/에 흰 배경으로 저장해 연결한다 (외부 CDN 핫링크 금지).
  *   사진이 없으면 이모지 썸네일(bg 배경)로 보인다
@@ -23,21 +25,30 @@ export const CURATED_CATEGORIES = ["전체", "테크", "향수/뷰티", "패션/
 export type CuratedCategory = (typeof CURATED_CATEGORIES)[number];
 
 /** 가격이 달라질 수 있는 큐레이션 옵션 (구성·색상 등) */
-export type CuratedOption = { id: string; label: string; price: number; imageUrl?: string; purchaseUrl?: string };
+export type CuratedOption = {
+  id: string;
+  label: string;
+  price: number;
+  imageUrl?: string;
+  purchaseUrl?: string;
+  /** 이 옵션만 다른 조각 단가가 필요할 때 (없으면 상품의 pieceUnit) */
+  pieceUnit?: CuratedItem["pieceUnit"];
+};
 
 /** 메인 카드 한 장. options가 없으면 예전처럼 단일 상품이다 */
 export type CuratedItem = Omit<Product, "options" | "curated" | "category" | "mall"> & {
   mall: string;
   category: Exclude<CuratedCategory, "전체">;
-  pieceUnit: 10_000 | 20_000;
+  pieceUnit: 10_000 | 20_000 | 30_000 | 50_000 | 100_000;
   options?: CuratedOption[];
   /** 카드 왼쪽 위 스티커 (BEST · HOT · PICK) */
   tag?: string;
 };
 
-const AIRPODS = { brand: "APPLE", emoji: "🎧", bg: "#EEF0F2", category: "테크", mall: "Apple Store" } as const;
+const APPLE = { brand: "APPLE", bg: "#EEF0F2", category: "테크", mall: "Apple Store" } as const;
+const AIRPODS = { ...APPLE, emoji: "🎧" } as const;
 
-export const CURATED_ITEMS: CuratedItem[] = [
+const ITEMS: CuratedItem[] = [
   /* ---------------------------------- 테크 ---------------------------------- */
   {
     ...AIRPODS,
@@ -87,7 +98,89 @@ export const CURATED_ITEMS: CuratedItem[] = [
       { id: "red", label: "실버 (RED)", price: 849_000, imageUrl: "/images/curated/c20-red.jpg" },
     ],
   },
+
+  /* ---------------------- 아이패드 (apple.com/kr Wi‑Fi·스탠다드 글래스 정가, 2026-12-04) ---------------------- */
+  {
+    ...APPLE,
+    emoji: "📱",
+    id: "c21",
+    name: "애플 아이패드 프로",
+    price: 1_999_000,
+    // 1회 최대 선물 금액이 5만 원(lib/policy MAX_GIFT_AMOUNT)이라 조각 단가는 5만 원까지 두고 조각으로 고를 수 있게 한다.
+    // 13형만 선물 총액 2,624,000원이 5만 원 × 53조각으로 50조각을 넘어 10만 원 단위 (친구는 금액 직접 입력으로 보냄)
+    pieceUnit: 50_000,
+    url: "https://www.apple.com/kr/shop/buy-ipad/ipad-pro",
+    imageUrl: "/images/curated/c21-11-spaceblack.jpg",
+    options: [
+      { id: "11-256-spaceblack", label: "11형 · 256GB · 스페이스 블랙", price: 1_999_000, imageUrl: "/images/curated/c21-11-spaceblack.jpg" },
+      { id: "11-256-silver", label: "11형 · 256GB · 실버", price: 1_999_000, imageUrl: "/images/curated/c21-11-silver.jpg" },
+      { id: "11-512-spaceblack", label: "11형 · 512GB · 스페이스 블랙", price: 2_349_000, imageUrl: "/images/curated/c21-11-spaceblack.jpg" },
+      { id: "11-512-silver", label: "11형 · 512GB · 실버", price: 2_349_000, imageUrl: "/images/curated/c21-11-silver.jpg" },
+      { id: "13-256-spaceblack", label: "13형 · 256GB · 스페이스 블랙", price: 2_499_000, imageUrl: "/images/curated/c21-13-spaceblack.jpg", pieceUnit: 100_000 },
+      { id: "13-256-silver", label: "13형 · 256GB · 실버", price: 2_499_000, imageUrl: "/images/curated/c21-13-silver.jpg", pieceUnit: 100_000 },
+    ],
+  },
+  {
+    ...APPLE,
+    emoji: "📱",
+    id: "c22",
+    name: "애플 아이패드 에어",
+    price: 1_249_000,
+    // 최고가 13형 선물 총액 1,626,500원 → 3만 원이면 55조각이라 5만 원 단위
+    pieceUnit: 50_000,
+    url: "https://www.apple.com/kr/shop/buy-ipad/ipad-air",
+    imageUrl: "/images/curated/c22-11-space-gray.jpg",
+    options: [
+      { id: "11-128-spacegray", label: "11형 · 128GB · 스페이스 그레이", price: 1_249_000, imageUrl: "/images/curated/c22-11-space-gray.jpg" },
+      { id: "11-128-blue", label: "11형 · 128GB · 블루", price: 1_249_000, imageUrl: "/images/curated/c22-11-blue.jpg" },
+      { id: "11-128-purple", label: "11형 · 128GB · 퍼플", price: 1_249_000, imageUrl: "/images/curated/c22-11-purple.jpg" },
+      { id: "11-128-starlight", label: "11형 · 128GB · 스타라이트", price: 1_249_000, imageUrl: "/images/curated/c22-11-starlight.jpg" },
+      { id: "11-256-spacegray", label: "11형 · 256GB · 스페이스 그레이", price: 1_419_000, imageUrl: "/images/curated/c22-11-space-gray.jpg" },
+      { id: "13-128-spacegray", label: "13형 · 128GB · 스페이스 그레이", price: 1_549_000, imageUrl: "/images/curated/c22-13-space-gray.jpg" },
+    ],
+  },
+  {
+    ...APPLE,
+    emoji: "📱",
+    id: "c23",
+    name: "애플 아이패드",
+    price: 749_000,
+    // 최고가 256GB 선물 총액 965,000원 → 2만 원 × 49조각
+    pieceUnit: 20_000,
+    url: "https://www.apple.com/kr/shop/buy-ipad/ipad",
+    imageUrl: "/images/curated/c23-blue.jpg",
+    options: [
+      { id: "128-blue", label: "128GB · 블루", price: 749_000, imageUrl: "/images/curated/c23-blue.jpg" },
+      { id: "128-pink", label: "128GB · 핑크", price: 749_000, imageUrl: "/images/curated/c23-pink.jpg" },
+      { id: "128-yellow", label: "128GB · 옐로우", price: 749_000, imageUrl: "/images/curated/c23-yellow.jpg" },
+      { id: "128-silver", label: "128GB · 실버", price: 749_000, imageUrl: "/images/curated/c23-silver.jpg" },
+      { id: "256-blue", label: "256GB · 블루", price: 919_000, imageUrl: "/images/curated/c23-blue.jpg" },
+      { id: "256-silver", label: "256GB · 실버", price: 919_000, imageUrl: "/images/curated/c23-silver.jpg" },
+    ],
+  },
+  {
+    ...APPLE,
+    emoji: "📱",
+    id: "c24",
+    name: "애플 아이패드 미니",
+    price: 1_149_000,
+    // 최고가 256GB 선물 총액 1,385,000원 → 3만 원 × 47조각
+    pieceUnit: 30_000,
+    // 구매 링크는 요청받은 소개 페이지 (구매 페이지는 /kr/shop/buy-ipad/ipad-mini)
+    url: "https://www.apple.com/kr/ipad-mini/",
+    imageUrl: "/images/curated/c24-midnight.jpg",
+    // 2026-12-04 한국 스토어 색상은 미드나이트·스타라이트 2종뿐 (스페이스 그레이·블루·퍼플은 판매하지 않음)
+    options: [
+      { id: "128-midnight", label: "128GB · 미드나이트", price: 1_149_000, imageUrl: "/images/curated/c24-midnight.jpg" },
+      { id: "128-starlight", label: "128GB · 스타라이트", price: 1_149_000, imageUrl: "/images/curated/c24-starlight.jpg" },
+      { id: "256-midnight", label: "256GB · 미드나이트", price: 1_319_000, imageUrl: "/images/curated/c24-midnight.jpg" },
+      { id: "256-starlight", label: "256GB · 스타라이트", price: 1_319_000, imageUrl: "/images/curated/c24-starlight.jpg" },
+    ],
+  },
 ];
+
+/** 메인 카드 순서: 카드 가격(가장 낮은 옵션) 오름차순 */
+export const CURATED_ITEMS: CuratedItem[] = [...ITEMS].sort((a, b) => curatedPriceRange(a).min - curatedPriceRange(b).min);
 
 /** 카드 왼쪽 위 스티커 (BEST · HOT · PICK) */
 export const CURATED_TAGS: Record<string, string> = Object.fromEntries(CURATED_ITEMS.flatMap((s) => (s.tag ? [[s.id, s.tag]] : [])));
@@ -116,6 +209,7 @@ export function curatedProduct(item: CuratedItem, optionId?: string): Product {
     price: opt.price,
     imageUrl: opt.imageUrl ?? item.imageUrl,
     url: opt.purchaseUrl ?? item.url,
+    pieceUnit: opt.pieceUnit ?? item.pieceUnit,
   };
 }
 

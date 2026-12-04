@@ -276,7 +276,9 @@ export function NextWishSheet({
 function ProductCard({ item, onClick }: { item: CuratedItem; onClick: () => void }) {
   const tag = CURATED_TAGS[item.id];
   const { min, varies } = curatedPriceRange(item);
-  const { total } = curatedPieces(min, item.pieceUnit);
+  // 가장 싼 옵션의 조각 수 (옵션마다 단가가 다를 수 있어 옵션이 반영된 상품으로 계산)
+  const cheapest = item.options?.length ? item.options.reduce((a, b) => (b.price < a.price ? b : a)) : undefined;
+  const { total } = curatedPieces(min, curatedProduct(item, cheapest?.id).pieceUnit ?? item.pieceUnit);
   return (
     <button onClick={onClick} className="overflow-hidden rounded-2xl border border-line bg-white text-left transition active:scale-[0.98]">
       <div className="relative">
@@ -335,7 +337,7 @@ function QuickCreateSheet({ item, onClose, onCreate }: { item: CuratedItem | nul
   if (!item) return null;
   // 고른 옵션의 가격·사진·이름이 반영된 상품. 옵션을 바꾸면 가격·선물 총액·조각 수·상품명이 바로 바뀐다
   const p = curatedProduct(item, optionId);
-  const pieces = curatedPieces(p.price, item.pieceUnit);
+  const pieces = curatedPieces(p.price, p.pieceUnit ?? item.pieceUnit);
   const priceVaries = curatedPriceRange(item).varies;
   const name = ownerName.trim();
   const validDate = !!range && date >= range.min && date <= range.max;
