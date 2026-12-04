@@ -83,6 +83,8 @@ export const CURATED_ITEMS: CuratedItem[] = [
       { id: "blue", label: "블루", price: 849_000, imageUrl: "/images/curated/c20-blue.jpg" },
       { id: "purple", label: "퍼플", price: 849_000, imageUrl: "/images/curated/c20-purple.jpg" },
       { id: "orange", label: "오렌지", price: 849_000, imageUrl: "/images/curated/c20-orange.jpg" },
+      // (PRODUCT)RED 에디션. apple.com/kr 표기 "실버 (RED)", 다른 색상과 같은 가격 (2026-12-04)
+      { id: "red", label: "실버 (RED)", price: 849_000, imageUrl: "/images/curated/c20-red.jpg" },
     ],
   },
 ];
