@@ -177,6 +177,20 @@ const ITEMS: CuratedItem[] = [
       { id: "256-starlight", label: "256GB · 스타라이트", price: 1_319_000, imageUrl: "/images/curated/c24-starlight.jpg" },
     ],
   },
+  {
+    // 2026-12-05 텔레그램 스크린샷으로 등록
+    id: "c25",
+    brand: "A.P.C.",
+    name: "Envelope Coin Purse",
+    price: 341_496,
+    pieceUnit: 10_000,
+    emoji: "🎁",
+    bg: "#EEF0F2",
+    category: "리빙/취향",
+    mall: "apc-korea.com",
+    url: "https://www.apc-korea.com/product/productDetail?pcode=P000133355&dispCtgrNo=44398",
+    imageUrl: "/images/curated/c25.jpg",
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
