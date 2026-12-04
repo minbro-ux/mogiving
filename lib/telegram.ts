@@ -139,3 +139,8 @@ export function giftReportedMessage(a: { shareId: string; reason: string; detail
     "확인되면 선물을 중단하고 입금된 금액은 각 원송금자에게 돌려주세요 (약관 제11조의2).",
   ].join("\n");
 }
+
+/** 메인 하단 [큐레이션 요청하기]: 유저가 올려 달라고 남긴 상품 링크 */
+export function curationRequestMessage(a: { url: string; contact: string }) {
+  return ["🙋 새 큐레이션 상품 요청", `요청 상품 URL: ${a.url}`, `알림 받을 연락처: ${a.contact || "입력 안 함"}`].join("\n");
+}

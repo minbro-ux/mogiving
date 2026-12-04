@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, Link2, PencilLine } from "lucide-react";
+import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, Link2, MessageSquarePlus } from "lucide-react";
 import { CURATED_CATEGORIES, CURATED_ITEMS, CURATED_TAGS, type CuratedCategory, type CuratedItem, curatedPieces, curatedPriceRange, curatedProduct } from "@/data/curatedItems";
 import { createFunding } from "@/lib/mock";
 import { type ParsedLink, linkKey, parseLinkInput } from "@/lib/crawl";
@@ -10,6 +10,7 @@ import { FUNDING_PERIOD_DAYS } from "@/lib/policy";
 import { type FundingPurpose, purposePreset } from "@/lib/purpose";
 import type { Funding } from "@/lib/types";
 import { AgeConsent } from "./AgeConsent";
+import { CurationRequestSheet } from "./CurationRequestSheet";
 import { FeeSummary, FormField, inputClass } from "./FundingForm";
 import { LinkImportSheet } from "./LinkImportSheet";
 import { BottomSheet, Button, Eyebrow, ProductThumb } from "./ui";
@@ -17,13 +18,13 @@ import { WishRequestSheet } from "./WishRequestSheet";
 
 /**
  * 메인 = 원클릭 큐레이션 카탈로그.
- * 상품 고르기 → 이름·날짜 입력 → 위시리스트 링크 즉시 생성(링크 복사 모달). 원하는 상품이 없으면 [직접 입력하기]로 상품 링크를 넣는다
+ * 상품 고르기 → 이름·날짜 입력 → 위시리스트 링크 즉시 생성(링크 복사 모달).
+ * 원하는 상품이 없으면 [큐레이션 요청하기]로 운영자에게 상품 링크를 보낸다 (텔레그램 알림, 운영자가 확인 후 큐레이션에 추가)
  */
 export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Funding) => void; onBack?: () => void; onToast: (msg: string) => void }) {
   const [category, setCategory] = useState<CuratedCategory>("전체");
   const [picked, setPicked] = useState<CuratedItem | null>(null);
-  const [manualOpen, setManualOpen] = useState(false);
-  const [importUrl, setImportUrl] = useState<ParsedLink | null>(null);
+  const [requestOpen, setRequestOpen] = useState(false);
   const [wishOpen, setWishOpen] = useState(false);
 
   const list = useMemo(() => CURATED_ITEMS.filter((p) => category === "전체" || p.category === category), [category]);
@@ -90,18 +91,18 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
         </div>
       </section>
 
-      {/* 원하는 상품이 없을 때: 직접 입력 */}
+      {/* 원하는 상품이 없을 때: 운영자에게 큐레이션 요청 */}
       <section className="px-5 pt-8">
         <button
-          onClick={() => setManualOpen(true)}
+          onClick={() => setRequestOpen(true)}
           className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-grey-400 bg-white px-4 py-4 text-left transition active:scale-[0.99]"
         >
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-grey-100 text-ink">
-            <PencilLine size={18} />
+            <MessageSquarePlus size={18} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-bold text-ink">찾는 선물이 없나요? 직접 입력하기</span>
-            <span className="mt-0.5 block text-[13px] text-grey-500">쿠팡·무신사·29CM 등 상품 링크로 만들어요</span>
+            <span className="block text-[15px] font-bold text-ink">찾는 선물이 없나요? 큐레이션 요청하기</span>
+            <span className="mt-0.5 block text-[13px] text-grey-500">원하는 상품 링크를 남겨주시면 확인 후 목록에 바로 올려드려요!</span>
           </span>
           <ChevronRight size={20} className="shrink-0 text-grey-400" />
         </button>
@@ -120,28 +121,13 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
           onCreate(f);
         }}
       />
-      <BottomSheet open={manualOpen && !importUrl} onClose={() => setManualOpen(false)} eyebrow="Custom Wish" title="상품 링크로 직접 만들기" description="쿠팡, 스마트스토어, 29CM, 카카오 선물하기 등 상품 링크나 공유 글을 붙여넣으세요.">
-        <div className="mb-4 mt-2 rounded-2xl border border-line bg-canvas p-4 pt-0.5">
-          <LinkInputForm onImport={setImportUrl} />
-        </div>
-      </BottomSheet>
       <WishRequestSheet open={wishOpen} onClose={() => setWishOpen(false)} onCopied={onToast} />
-      <LinkImportSheet
-        // 새 링크마다 입력값을 새로 시작한다
-        key={importUrl ? linkKey(importUrl) : "none"}
-        link={importUrl}
-        onClose={() => setImportUrl(null)}
-        onCreate={(f) => {
-          setImportUrl(null);
-          setManualOpen(false);
-          onCreate(f);
-        }}
-      />
+      <CurationRequestSheet open={requestOpen} onClose={() => setRequestOpen(false)} />
     </div>
   );
 }
 
-/* -------------------------- 링크 입력 (직접 입력 · 2탄) -------------------------- */
+/* -------------------------- 링크 입력 (다음 선물 위시 · 2탄) -------------------------- */
 
 type OnImport = (l: ParsedLink) => void;
 
@@ -151,7 +137,7 @@ function looksComplete(url: string) {
 }
 
 /**
- * 상품 링크 입력 + 붙여넣기 (메인 섹션과 2탄 선물 위시 시트에서 공용)
+ * 상품 링크 입력 + 붙여넣기 (2탄 선물 위시 시트)
  * 주소만 넣어도, 쇼핑몰 앱의 [공유하기 → 복사] 글을 통째로 붙여넣어도 된다 (lib/shareText.ts가 링크·쇼핑몰·상품명·가격을 나눔).
  * 링크를 붙여넣으면 기다리지 않고 바로 상품 입력 시트를 연다. 상품명은 시트에서 가볍게 불러와 채운다.
  */

@@ -10,8 +10,9 @@ import type { Product } from "@/lib/types";
  * - price: 선물 가격(원가). 옵션이 있으면 옵션별 price가 우선한다.
  *   선물 총액은 여기에 플랫폼 수수료 5%를 더해 100원 단위로 올린 금액 (lib/fee.ts goalWithFee)
  * - pieceUnit: 1조각 단가. 조각 수 = 선물 총액 ÷ 단가 (올림). 옵션 중 가장 비싼 것도 50조각을 넘지 않는
- *   가장 작은 단가를 lib/pieces.ts 단가 후보(1만·2만·3만·5만·10만 원 …)에서 고른다 (tests/curatedItems.test.ts가 확인).
- *   1회 최대 선물 금액(5만 원)을 넘는 단가는 조각 선택이 막히므로, 꼭 필요한 옵션에만 option.pieceUnit으로 따로 준다
+ *   가장 작은 단가를 lib/pieces.ts 단가 후보(1만·2만·3만·5만 원)에서 고른다 (tests/curatedItems.test.ts가 확인).
+ *   1회 최대 선물 금액(5만 원)을 넘는 단가는 조각 선택이 막히므로 쓰지 않는다. 5만 원으로도 50조각을 넘는 고가 옵션은
+ *   tests의 OVER_50 목록에 사유와 함께 올린다 (아이패드 프로 13형 53조각). 옵션마다 단가가 달라야 하면 option.pieceUnit
  * - url / purchaseUrl: 운영자가 실물을 발주할 때 여는 구매처 (관리자 화면 '상품 구매하러 가기')
  * - imageUrl: 공식몰 대표 사진을 public/images/curated/에 흰 배경으로 저장해 연결한다 (외부 CDN 핫링크 금지).
  *   사진이 없으면 이모지 썸네일(bg 배경)로 보인다
@@ -39,7 +40,7 @@ export type CuratedOption = {
 export type CuratedItem = Omit<Product, "options" | "curated" | "category" | "mall"> & {
   mall: string;
   category: Exclude<CuratedCategory, "전체">;
-  pieceUnit: 10_000 | 20_000 | 30_000 | 50_000 | 100_000;
+  pieceUnit: 10_000 | 20_000 | 30_000 | 50_000;
   options?: CuratedOption[];
   /** 카드 왼쪽 위 스티커 (BEST · HOT · PICK) */
   tag?: string;
@@ -106,8 +107,8 @@ const ITEMS: CuratedItem[] = [
     id: "c21",
     name: "애플 아이패드 프로",
     price: 1_999_000,
-    // 1회 최대 선물 금액이 5만 원(lib/policy MAX_GIFT_AMOUNT)이라 조각 단가는 5만 원까지 두고 조각으로 고를 수 있게 한다.
-    // 13형만 선물 총액 2,624,000원이 5만 원 × 53조각으로 50조각을 넘어 10만 원 단위 (친구는 금액 직접 입력으로 보냄)
+    // 1회 최대 선물 금액이 5만 원(lib/policy MAX_GIFT_AMOUNT)이라 조각 단가는 5만 원으로 두고 조각으로 고를 수 있게 한다.
+    // 13형(선물 총액 2,624,000원)은 53조각으로 50조각을 넘지만, 조각 선택을 살리려고 사용자 결정으로 5만 원 유지 (2026-12-04)
     pieceUnit: 50_000,
     url: "https://www.apple.com/kr/shop/buy-ipad/ipad-pro",
     imageUrl: "/images/curated/c21-11-spaceblack.jpg",
@@ -116,8 +117,8 @@ const ITEMS: CuratedItem[] = [
       { id: "11-256-silver", label: "11형 · 256GB · 실버", price: 1_999_000, imageUrl: "/images/curated/c21-11-silver.jpg" },
       { id: "11-512-spaceblack", label: "11형 · 512GB · 스페이스 블랙", price: 2_349_000, imageUrl: "/images/curated/c21-11-spaceblack.jpg" },
       { id: "11-512-silver", label: "11형 · 512GB · 실버", price: 2_349_000, imageUrl: "/images/curated/c21-11-silver.jpg" },
-      { id: "13-256-spaceblack", label: "13형 · 256GB · 스페이스 블랙", price: 2_499_000, imageUrl: "/images/curated/c21-13-spaceblack.jpg", pieceUnit: 100_000 },
-      { id: "13-256-silver", label: "13형 · 256GB · 실버", price: 2_499_000, imageUrl: "/images/curated/c21-13-silver.jpg", pieceUnit: 100_000 },
+      { id: "13-256-spaceblack", label: "13형 · 256GB · 스페이스 블랙", price: 2_499_000, imageUrl: "/images/curated/c21-13-spaceblack.jpg" },
+      { id: "13-256-silver", label: "13형 · 256GB · 실버", price: 2_499_000, imageUrl: "/images/curated/c21-13-silver.jpg" },
     ],
   },
   {
