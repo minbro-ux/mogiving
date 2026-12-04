@@ -7,6 +7,9 @@
  *        → npm test · npm run build → git commit · push(main) → Vercel 운영 배포 → 완료 회신
  *   반려 → 버튼 제거 후 회신
  *   /add 상품명 | 가격 | URL → 추출 없이 같은 방식으로 등록 (자동 추출이 막힌 쇼핑몰용)
+ *   /add URL → 그 주소로 자동 추출을 시도 (승인 버튼과 같음)
+ *   사진(스크린샷) → Claude Code CLI(claude -p) 비전으로 브랜드·상품명·최종 판매가·상품 사진 영역을 읽어 등록.
+ *     구매처 주소는 사진 캡션의 https://… 또는, 없으면 마지막으로 자동 추출에 실패한 주소(lastFailedUrl, .data/에 저장)
  *
  * - TELEGRAM_CHAT_ID 채팅(운영자 본인)의 버튼·명령만 처리한다. 토큰·채팅 ID는 환경변수 또는 .env.local
  * - 작업은 별도 git worktree(기본 ../mogiving-curation-bot, CURATION_BOT_DIR로 변경)에서 origin/main 기준으로 한다.
@@ -16,6 +19,7 @@
  * 점검용 (텔레그램 없이):
  *   npm run curation:bot -- --dry-run <상품 URL>   추출 결과와 들어갈 코드만 출력 (파일·git 없음)
  *   npm run curation:bot -- --check [상품 URL]     작업 폴더에서 등록 → npm test → npm run build까지 하고 되돌림 (커밋·푸시 안 함)
+ *   npm run curation:bot -- --vision <사진> [URL]  스크린샷 인식 결과·들어갈 코드·잘라낸 사진(<사진>-curated.jpg)만 확인
  */
 // 프로젝트 TS 파일은 tsx가 CommonJS로 읽으므로 기본 import(module.exports)로 받는다
 import { spawn } from "node:child_process";
@@ -34,7 +38,7 @@ const { fetchProductHtml } = m4;
 import m5 from "../lib/publicUrl.ts";
 const { isPublicHttpUrl } = m5;
 import m6 from "./curation/core.ts";
-const { buildItemSource, extractProduct, findRegisteredUrl, guessCategory, insertItem, nextCuratedId, parseAddCommand } = m6;
+const { buildItemSource, captionUrl, extractProduct, findRegisteredUrl, guessCategory, insertItem, nextCuratedId, parseAddCommand, parseAddUrl, parseVisionResult, screenshotProduct, screenshotPrompt } = m6;
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WORKTREE = resolve(process.env.CURATION_BOT_DIR || join(REPO, "..", "mogiving-curation-bot"));
@@ -46,6 +50,12 @@ const PAGE_TIMEOUT_MS = 15_000;
 const IMAGE_TIMEOUT_MS = 20_000;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const ADD_HELP = "/add 상품명 | 가격 | URL";
+const FAIL_HELP = `❌ 자동 추출 실패 — 아래 형식으로 답장해 주시면 바로 등록할게요:\n${ADD_HELP}\n또는 쇼핑몰 화면 스크린샷(상품명·가격·사진이 보이게)을 보내 주시면 사진으로 인식해 이 주소로 등록할게요.`;
+/** 스크린샷 분석 (Claude Code CLI). 모델은 CURATION_VISION_MODEL로 바꿀 수 있다 */
+const CLAUDE = process.env.CLAUDE_CLI || "claude";
+const VISION_MODEL = process.env.CURATION_VISION_MODEL || "sonnet";
+const VISION_TIMEOUT_MS = 180_000;
+const STATE_FILE = join(REPO, ".data", "curation-bot-state.json");
 
 /* --------------------------------- 설정 --------------------------------- */
 
@@ -63,6 +73,32 @@ const TOKEN = process.env.TELEGRAM_BOT_TOKEN || fileEnv.TELEGRAM_BOT_TOKEN;
 const CHAT_ID = String(process.env.TELEGRAM_CHAT_ID || fileEnv.TELEGRAM_CHAT_ID || "");
 
 const log = (...a) => console.log(new Date().toLocaleTimeString("ko-KR", { hour12: false }), ...a);
+
+/* ------------------------- 마지막 실패 주소 (재시작해도 유지) ------------------------- */
+
+function readState() {
+  try {
+    return JSON.parse(readFileSync(STATE_FILE, "utf8"));
+  } catch {
+    return {};
+  }
+}
+function writeState(patch) {
+  try {
+    mkdirSync(dirname(STATE_FILE), { recursive: true });
+    writeFileSync(STATE_FILE, JSON.stringify({ ...readState(), ...patch }, null, 2));
+  } catch (e) {
+    log("상태 저장 실패", e.message);
+  }
+}
+const rememberFailedUrl = (url) => {
+  writeState({ lastFailedUrl: url, lastFailedAt: new Date().toISOString() });
+  log("lastFailedUrl 기억", url);
+};
+const lastFailedUrl = () => readState().lastFailedUrl || null;
+const clearFailedUrl = (url) => {
+  if (lastFailedUrl() === url) writeState({ lastFailedUrl: null, lastFailedAt: null });
+};
 
 /* -------------------------------- 텔레그램 -------------------------------- */
 
@@ -114,14 +150,20 @@ const requestButtons = (id) => [
 
 /* ---------------------------- 명령 실행 (git·npm) ---------------------------- */
 
-function run(cmd, args, { cwd = WORKTREE, shell = false } = {}) {
+function run(cmd, args, { cwd = WORKTREE, shell = false, input, timeoutMs, stdoutOnly = false } = {}) {
   return new Promise((resolvePromise) => {
     const child = spawn(cmd, args, { cwd, shell, windowsHide: true, env: { ...process.env, FORCE_COLOR: "0", NEXT_TELEMETRY_DISABLED: "1" } });
     let out = "";
+    let err = "";
     child.stdout.on("data", (d) => (out += d));
-    child.stderr.on("data", (d) => (out += d));
+    child.stderr.on("data", (d) => (err += d));
+    const timer = timeoutMs ? setTimeout(() => child.kill(), timeoutMs) : null;
     child.on("error", (e) => resolvePromise({ code: -1, out: String(e) }));
-    child.on("close", (code) => resolvePromise({ code, out }));
+    child.on("close", (code) => {
+      if (timer) clearTimeout(timer);
+      resolvePromise({ code, out: stdoutOnly ? out : out + err, err });
+    });
+    if (input !== undefined) child.stdin.end(input);
   });
 }
 
@@ -151,26 +193,40 @@ async function syncWorktree() {
 
 /* ------------------------------- 사진 저장 ------------------------------- */
 
-/** 대표 사진을 한 번 받아 흰 배경 800x800 JPG로 저장. 실패하면 undefined (이모지 썸네일로 등록) */
-async function saveImage(imageUrl, id) {
-  if (!imageUrl) return undefined;
+/**
+ * 대표 사진을 흰 배경 800x800 JPG로 저장. 실패하면 undefined (이모지 썸네일로 등록)
+ * source: 사진 주소(문자열, 한 번만 받음) 또는 { file, box } (텔레그램 스크린샷 + 상품 사진 영역)
+ */
+async function saveImage(source, id) {
+  if (!source) return undefined;
+  if (typeof source === "object") return processImage(source.file, id, source.box, "image/jpeg", false);
   try {
-    const u = new URL(imageUrl);
+    const u = new URL(source);
     if (!isPublicHttpUrl(u)) return undefined;
     const res = await fetch(u, { signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS), headers: { "User-Agent": "Mozilla/5.0", Accept: "image/*" } });
     const type = res.headers.get("content-type") ?? "";
     if (!res.ok || !/^image\//.test(type)) return undefined;
     const buf = Buffer.from(await res.arrayBuffer());
     if (!buf.length || buf.length > MAX_IMAGE_BYTES) return undefined;
-
-    const dir = join(WORKTREE, IMAGE_DIR);
-    mkdirSync(dir, { recursive: true });
     const tmp = join(tmpdir(), `mogiving-curation-${id}-${Date.now()}`);
     writeFileSync(tmp, buf);
+    return await processImage(tmp, id, null, type, true);
+  } catch (e) {
+    log("사진 저장 실패", e.message);
+    return undefined;
+  }
+}
+
+/** 로컬 사진 → (영역이 있으면 정사각형으로 잘라) 흰 배경 800x800 JPG. Python이 없으면 원본 그대로 */
+async function processImage(tmp, id, box, type, removeTmp) {
+  try {
+    const dir = join(WORKTREE, IMAGE_DIR);
+    mkdirSync(dir, { recursive: true });
     const jpg = join(dir, `${id}.jpg`);
-    const processed = await run(PYTHON, ["-I", join(REPO, "scripts", "curation", "process_image.py"), tmp, jpg], { cwd: REPO });
+    const boxArgs = box ? [box.x, box.y, box.w, box.h].map(String) : [];
+    const processed = await run(PYTHON, ["-I", join(REPO, "scripts", "curation", "process_image.py"), tmp, jpg, ...boxArgs], { cwd: REPO });
     if (processed.code === 0 && existsSync(jpg)) {
-      rmSync(tmp, { force: true });
+      if (removeTmp) rmSync(tmp, { force: true });
       return `/images/curated/${id}.jpg`;
     }
     // Python(Pillow)이 없으면 원본 그대로
@@ -178,7 +234,7 @@ async function saveImage(imageUrl, id) {
     const ext = /png/.test(type) ? "png" : /webp/.test(type) ? "webp" : /jpe?g/.test(type) ? "jpg" : null;
     if (!ext) return undefined;
     copyFileSync(tmp, join(dir, `${id}.${ext}`));
-    rmSync(tmp, { force: true });
+    if (removeTmp) rmSync(tmp, { force: true });
     return `/images/curated/${id}.${ext}`;
   } catch (e) {
     log("사진 저장 실패", e.message);
@@ -194,7 +250,7 @@ const won = (n) => `${n.toLocaleString("ko-KR")}원`;
  * 상품 정보 → curatedItems.ts 추가 → 테스트·빌드 → 커밋·푸시. 성공하면 요약, 실패하면 throw.
  * 이미 같은 주소가 있으면 { duplicate }
  */
-async function register(product, { note, imageSourceUrl, publish = true }) {
+async function register(product, { note, imageSourceUrl, imageFile, publish = true }) {
   await syncWorktree();
   const dataPath = join(WORKTREE, DATA_FILE);
   const source = readFileSync(dataPath, "utf8");
@@ -203,7 +259,7 @@ async function register(product, { note, imageSourceUrl, publish = true }) {
 
   const id = nextCuratedId(source, readFileSync(join(WORKTREE, LEGACY_FILE), "utf8"));
   const category = guessCategory(product);
-  const imageUrl = await saveImage(imageSourceUrl ?? product.imageUrl, id);
+  const imageUrl = await saveImage(imageFile ?? imageSourceUrl ?? product.imageUrl, id);
   const itemSource = buildItemSource({ id, product, category, imageUrl, note });
   writeFileSync(dataPath, insertItem(source, itemSource), "utf8");
 
@@ -257,22 +313,25 @@ async function approve(cb, request) {
   const product = html ? extractProduct(html, request.url) : null;
   if (!product) {
     log("추출 실패", request.url, html ? "(상품명·정가 없음)" : "(페이지 열기 실패)");
-    await say(`❌ 자동 추출 실패 — 아래 형식으로 답장해 주시면 바로 등록할게요:\n${ADD_HELP}`, messageId);
+    rememberFailedUrl(request.url);
+    await say(FAIL_HELP, messageId);
     await setButtons(messageId, [[{ text: "❌ 반려", callback_data: `reject_curation:${request.id}` }]]);
     return;
   }
   await finishRegister(product, { note: `${today()} 텔레그램 승인으로 자동 등록 (요청 ID ${request.id})`, replyTo: messageId, retryButtons: requestButtons(request.id) });
 }
 
-async function finishRegister(product, { note, replyTo, retryButtons, imageSourceUrl }) {
+async function finishRegister(product, { note, replyTo, retryButtons, imageSourceUrl, imageFile, headline }) {
   try {
-    const r = await register(product, { note, imageSourceUrl });
+    const r = await register(product, { note, imageSourceUrl, imageFile });
     if (r.duplicate) {
       await say(`ℹ️ 이미 큐레이션에 있는 상품이에요 (${r.duplicate}). 등록하지 않았어요.`, replyTo);
       return;
     }
     log("등록 완료", r.id, product.name);
-    await say(doneMessage(product, r), replyTo);
+    clearFailedUrl(product.url);
+    const message = doneMessage(product, r);
+    await say(headline ? message.replace(/^.*\n/, `${headline}\n`) : message, replyTo);
   } catch (e) {
     log("등록 실패", e.message);
     await say(`❌ 등록 중 오류가 나서 운영에는 반영하지 않았어요.\n${String(e.message).slice(0, 1500)}`, replyTo);
@@ -289,6 +348,8 @@ async function reject(cb) {
 
 /** /add 상품명 | 가격 | URL — 사진은 상품 페이지의 대표 사진을 한 번만 시도 */
 async function addCommand(msg) {
+  const onlyUrl = parseAddUrl(msg.text);
+  if (onlyUrl) return addUrlCommand(msg, onlyUrl);
   const parsed = parseAddCommand(msg.text);
   if (!parsed.ok) {
     await say(`❌ ${parsed.reason}\n${ADD_HELP}`, msg.message_id);
@@ -333,10 +394,92 @@ async function handleCallback(cb) {
 }
 
 async function handleMessage(msg) {
-  if (!msg.text || !fromOwner(msg.chat?.id, msg.from?.id)) return;
+  if (!fromOwner(msg.chat?.id, msg.from?.id)) return;
+  const imageDoc = msg.document && /^image\//.test(msg.document.mime_type ?? "") ? msg.document : null;
+  if (msg.photo?.length || imageDoc) return screenshotCommand(msg, imageDoc);
+  if (!msg.text) return;
   if (/^\/add(@\w+)?(\s|$)/i.test(msg.text)) await addCommand(msg);
   else if (/^\/(start|help)(@\w+)?$/i.test(msg.text.trim()))
-    await say(`큐레이션 승인 리스너가 켜져 있어요.\n- 요청 알림의 [✅ 승인 및 등록] / [❌ 반려]\n- 수동 등록: ${ADD_HELP}`, msg.message_id);
+    await say(
+      `큐레이션 승인 리스너가 켜져 있어요.\n- 요청 알림의 [✅ 승인 및 등록] / [❌ 반려]\n- 주소로 자동 등록: /add URL\n- 수동 등록: ${ADD_HELP}\n- 스크린샷 등록: 쇼핑몰 화면 사진을 보내기 (캡션에 주소, 없으면 마지막 실패 주소${lastFailedUrl() ? ` ${lastFailedUrl()}` : ""})`,
+      msg.message_id,
+    );
+}
+
+/** /add URL — 승인 버튼과 같은 자동 추출. 실패하면 주소를 기억하고 스크린샷·/add 형식을 안내 */
+async function addUrlCommand(msg, url) {
+  await say(`⏳ ${url} 정보를 불러와 큐레이션에 등록 중입니다...`, msg.message_id);
+  const html = await fetchProductHtml(url, { deadlineMs: PAGE_TIMEOUT_MS, maxBytes: 4_000_000 });
+  const product = html ? extractProduct(html, url) : null;
+  if (!product) {
+    log("추출 실패", url, html ? "(상품명·정가 없음)" : "(페이지 열기 실패)");
+    rememberFailedUrl(url);
+    await say(FAIL_HELP, msg.message_id);
+    return;
+  }
+  await finishRegister(product, { note: `${today()} 텔레그램 /add URL로 자동 등록`, replyTo: msg.message_id });
+}
+
+/* ------------------------------- 스크린샷 등록 ------------------------------- */
+
+/** 텔레그램 사진(가장 큰 해상도) 또는 이미지 파일을 내려받아 임시 폴더에 저장 */
+async function downloadTelegramImage(fileId) {
+  const file = await tg("getFile", { file_id: fileId });
+  if (!file.file_path || (file.file_size ?? 0) > 20 * 1024 * 1024) throw new Error("사진을 받을 수 없어요 (20MB 초과 또는 경로 없음)");
+  const res = await fetch(`https://api.telegram.org/file/bot${TOKEN}/${file.file_path}`, { signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`사진 다운로드 실패 (${res.status})`);
+  const ext = (/\.(jpe?g|png|webp)$/i.exec(file.file_path)?.[1] ?? "jpg").toLowerCase();
+  const dir = join(tmpdir(), `mogiving-shot-${Date.now()}`);
+  mkdirSync(dir, { recursive: true });
+  const name = `shot.${ext}`;
+  writeFileSync(join(dir, name), Buffer.from(await res.arrayBuffer()));
+  return { dir, name, path: join(dir, name) };
+}
+
+/**
+ * Claude Code CLI로 스크린샷 분석. 사진만 있는 임시 폴더에서 Read 도구만 허용해 실행하고,
+ * 결과 JSON은 parseVisionResult가 다시 검사한다 (사진 속 글자는 지시가 아니라 데이터)
+ */
+async function analyzeScreenshot(shot) {
+  // Windows의 claude는 .cmd라 셸로 실행한다. 인자는 모두 고정값이고 지시문은 stdin으로 넘긴다
+  const args = ["-p", "--output-format", "json", "--model", VISION_MODEL, "--max-turns", "4", "--allowedTools", "Read", "--disallowedTools", "Bash", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "Agent"];
+  if (!/^[A-Za-z0-9_.:-]+$/.test(VISION_MODEL)) throw new Error("CURATION_VISION_MODEL 형식이 올바르지 않아요");
+  const r = await run([CLAUDE, ...args].join(" "), [], { cwd: shot.dir, shell: true, input: screenshotPrompt(shot.name), timeoutMs: VISION_TIMEOUT_MS, stdoutOnly: true });
+  if (r.code !== 0) log("claude 분석 실패", r.code, (r.err || r.out).trim().slice(0, 300));
+  return r.code === 0 ? parseVisionResult(r.out) : null;
+}
+
+async function screenshotCommand(msg, imageDoc) {
+  const url = captionUrl(msg.caption) ?? lastFailedUrl();
+  if (!url) {
+    await say("❌ 어느 상품 주소로 등록할지 모르겠어요. 사진 캡션에 상품 링크(https://…)를 같이 적어 보내 주세요.", msg.message_id);
+    return;
+  }
+  await say(`⏳ 스크린샷을 분석해 큐레이션에 등록 중입니다...\n구매처: ${url}`, msg.message_id);
+  let shot;
+  try {
+    const fileId = imageDoc ? imageDoc.file_id : msg.photo[msg.photo.length - 1].file_id;
+    shot = await downloadTelegramImage(fileId);
+    log("스크린샷 분석", url);
+    const seen = await analyzeScreenshot(shot);
+    if (!seen) {
+      await say(`❌ 스크린샷에서 상품명·판매 가격을 읽지 못했어요. 상품명과 가격이 잘 보이게 다시 찍어 보내 주시거나 아래 형식으로 보내 주세요:\n${ADD_HELP}`, msg.message_id);
+      return;
+    }
+    const product = screenshotProduct(seen, url);
+    log("스크린샷 인식", JSON.stringify({ ...seen, url }));
+    await finishRegister(product, {
+      note: `${today()} 텔레그램 스크린샷으로 등록`,
+      replyTo: msg.message_id,
+      imageFile: seen.imageBox ? { file: shot.path, box: seen.imageBox } : undefined,
+      headline: `✅ ${product.brand} - ${product.name} / ${product.price.toLocaleString("ko-KR")}원 스크린샷으로 큐레이션 등록 및 운영 배포 완료!`,
+    });
+  } catch (e) {
+    log("스크린샷 처리 실패", e.message);
+    await say(`❌ 스크린샷을 처리하지 못했어요: ${String(e.message).slice(0, 300)}`, msg.message_id);
+  } finally {
+    if (shot) rmSync(shot.dir, { recursive: true, force: true });
+  }
 }
 
 async function poll() {
@@ -398,8 +541,24 @@ async function check(url) {
   console.log(r.duplicate ? `ℹ️ 이미 등록된 상품 (${r.duplicate})` : doneMessage(product, r).replace("큐레이션 등록 및 운영 배포 완료!", "점검 통과 (등록·테스트·빌드 성공, 되돌림)"));
 }
 
+async function visionCheck(file, url) {
+  const { dirname: dn, basename: bn } = await import("node:path");
+  const seen = await analyzeScreenshot({ dir: dn(resolve(file)), name: bn(file), path: resolve(file) });
+  console.log("인식 결과:", seen);
+  if (!seen) return;
+  const product = screenshotProduct(seen, url || "https://example.com/p");
+  console.log(buildItemSource({ id: "cNN", product, category: guessCategory(product), imageUrl: seen.imageBox ? "/images/curated/cNN.jpg" : undefined, note: "vision 점검" }));
+  if (seen.imageBox) {
+    const out = resolve(file).replace(/.[a-z]+$/i, "") + "-curated.jpg";
+    const r = await run(PYTHON, ["-I", join(REPO, "scripts", "curation", "process_image.py"), resolve(file), out, ...[seen.imageBox.x, seen.imageBox.y, seen.imageBox.w, seen.imageBox.h].map(String)], { cwd: REPO });
+    console.log(r.code === 0 ? `잘라낸 사진: ${out}` : `사진 정리 실패: ${r.out}`);
+  }
+}
+
 const args = process.argv.slice(2);
-if (args[0] === "--check") {
+if (args[0] === "--vision") {
+  await visionCheck(args[1], args[2]);
+} else if (args[0] === "--check") {
   await check(args[1]);
 } else if (args[0] === "--dry-run") {
   if (!args[1]) {

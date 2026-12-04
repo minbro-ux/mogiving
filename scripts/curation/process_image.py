@@ -1,5 +1,6 @@
 """
-큐레이션 사진 정리 (텔레그램 승인 리스너가 호출): python -I process_image.py <입력> <출력.jpg>
+큐레이션 사진 정리 (텔레그램 승인 리스너가 호출): python -I process_image.py <입력> <출력.jpg> [x y w h]
+- x y w h(0~1 비율)를 주면 스크린샷에서 그 상품 사진 영역을 먼저 정사각형으로 잘라낸다 (모자라는 쪽은 흰색으로 채움)
 - 투명 배경은 흰색으로 채우고, 가장자리와 같은 밝은 배경(흰색·#F5F5F7 회색 띠 등)을 걷어 상품 부분만 자른다
 - 밝은 회색 배경은 흰색으로 올려(레벨) 카드의 mix-blend-multiply에서 경계가 생기지 않게 한다
 - 800x800 흰 캔버스 가운데에 680px 안으로 맞춰 JPEG로 저장한다
@@ -10,7 +11,21 @@ import sys
 from PIL import Image, ImageChops
 
 
-def main(src: str, dst: str) -> None:
+def square_crop(im: Image.Image, box: list) -> Image.Image:
+    """비율 상자 → 4% 여백을 둔 정사각형 영역. 이미지 밖으로 나가는 부분은 흰색"""
+    w, h = im.size
+    x, y, bw, bh = box
+    cx, cy = (x + bw / 2) * w, (y + bh / 2) * h
+    side = max(bw * w, bh * h) * 1.08
+    left, top = round(cx - side / 2), round(cy - side / 2)
+    side = max(1, round(side))
+    canvas = Image.new("RGB", (side, side), "white")
+    region = im.crop((max(0, left), max(0, top), min(w, left + side), min(h, top + side)))
+    canvas.paste(region, (max(0, -left), max(0, -top)))
+    return canvas
+
+
+def main(src: str, dst: str, box=None) -> None:
     im = Image.open(src)
     if im.mode in ("RGBA", "LA", "P"):
         im = im.convert("RGBA")
@@ -18,6 +33,8 @@ def main(src: str, dst: str) -> None:
         bg.alpha_composite(im)
         im = bg
     im = im.convert("RGB")
+    if box:
+        im = square_crop(im, box)
 
     # 네 모서리 중 가장 밝은 색을 배경으로 본다 (밝지 않으면 사진 전체를 쓴다)
     w, h = im.size
@@ -44,7 +61,8 @@ def main(src: str, dst: str) -> None:
 
 if __name__ == "__main__":
     try:
-        main(sys.argv[1], sys.argv[2])
+        box = [float(v) for v in sys.argv[3:7]] if len(sys.argv) >= 7 else None
+        main(sys.argv[1], sys.argv[2], box)
     except Exception as e:  # noqa: BLE001 — 어떤 실패든 리스너가 원본으로 대신한다
         print(f"process_image 실패: {e}", file=sys.stderr)
         sys.exit(1)

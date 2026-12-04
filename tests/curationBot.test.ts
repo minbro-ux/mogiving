@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { buildItemSource, extractProduct, findRegisteredUrl, guessCategory, INSERT_MARKER, insertItem, nextCuratedId, parseAddCommand, toWon } from "../scripts/curation/core";
+import { buildItemSource, captionUrl, extractProduct, findRegisteredUrl, guessCategory, INSERT_MARKER, insertItem, nextCuratedId, parseAddCommand, parseAddUrl, parseVisionResult, screenshotProduct, screenshotPrompt, toWon } from "../scripts/curation/core";
 
 const ld = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
 
@@ -134,5 +134,44 @@ describe("curatedItems.ts 편집", () => {
     assert.equal(guessCategory({ name: "토너 패드", brand: "OLIVEYOUNG", url: "https://www.oliveyoung.co.kr/x" }), "향수/뷰티");
     assert.equal(guessCategory({ name: "후드티", brand: "STUSSY", url: "https://kr.stussy.com/x" }), "패션/잡화");
     assert.equal(guessCategory({ name: "캔들", brand: "X", url: "https://x.com/c" }), "리빙/취향");
+  });
+});
+
+describe("스크린샷 인식 결과 검사", () => {
+  const envelope = (result: string, isError = false) => JSON.stringify({ type: "result", is_error: isError, result });
+
+  it("claude -p JSON 출력에서 상품명·최종가·사진 영역", () => {
+    const out = envelope('{"brand": "A.P.C.", "name": "하프문 미니 가방", "price": 522000, "imageBox": {"x": 0.1, "y": 0.15, "w": 0.8, "h": 0.3}}');
+    assert.deepEqual(parseVisionResult(out), { brand: "A.P.C.", name: "하프문 미니 가방", price: 522_000, imageBox: { x: 0.1, y: 0.15, w: 0.8, h: 0.3 } });
+  });
+
+  it("앞뒤 설명·코드 블록이 섞여도 JSON만, 가격 문자열·소문자 브랜드 정리", () => {
+    const out = envelope('결과:\n```json\n{"brand": "apc", "name": "  가방  ", "price": "1,290,000원", "imageBox": null}\n```');
+    assert.deepEqual(parseVisionResult(out), { brand: "APC", name: "가방", price: 1_290_000, imageBox: null });
+  });
+
+  it("가격·상품명이 없거나 이상하면 null, 영역이 이상하면 영역만 버린다", () => {
+    assert.equal(parseVisionResult(envelope('{"brand": "X", "name": "가방", "price": null, "imageBox": null}')), null);
+    assert.equal(parseVisionResult(envelope('{"brand": "X", "name": "", "price": 10000}')), null);
+    assert.equal(parseVisionResult(envelope('{"brand": "X", "name": "가방", "price": 500}')), null);
+    assert.equal(parseVisionResult(envelope('{"name": "가방", "price": 10000}', true)), null);
+    assert.equal(parseVisionResult("에러가 났어요"), null);
+    assert.equal(parseVisionResult(envelope('{"brand": "", "name": "가방", "price": 10000, "imageBox": {"x": 0.9, "y": 0, "w": 0.5, "h": 0.01}}'))?.imageBox, null);
+  });
+
+  it("캡션 주소 · /add URL · 브랜드가 없을 때 주소로", () => {
+    assert.equal(captionUrl("이거보고 해줘 https://www.apc-korea.com/product/productDetail?pcode=P1&x=2"), "https://www.apc-korea.com/product/productDetail?pcode=P1&x=2");
+    assert.equal(captionUrl("이거보고 해줘"), null);
+    assert.equal(captionUrl(undefined), null);
+    assert.equal(parseAddUrl("/add https://www.musinsa.com/products/1"), "https://www.musinsa.com/products/1");
+    assert.equal(parseAddUrl("/add musinsa.com/products/1"), "https://musinsa.com/products/1");
+    assert.equal(parseAddUrl("/add 가방 | 10000 | https://a.com/p"), null);
+    const p = screenshotProduct({ brand: "", name: "가방", price: 10_000, imageBox: null }, "https://www.apc-korea.com/p/1");
+    assert.deepEqual(p, { name: "가방", brand: "APC-KOREA", mall: "apc-korea.com", price: 10_000, url: "https://www.apc-korea.com/p/1", options: [] });
+  });
+
+  it("지시문은 사진 속 글자를 지시로 따르지 말라고 한다", () => {
+    assert.match(screenshotPrompt("shot.jpg"), /shot\.jpg/);
+    assert.match(screenshotPrompt("shot.jpg"), /지시가 아니다/);
   });
 });
