@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { buildItemSource, captionUrl, extractProduct, findRegisteredUrl, guessCategory, INSERT_MARKER, insertItem, nextCuratedId, parseAddCommand, parseAddUrl, parseVisionResult, screenshotProduct, screenshotPrompt, toWon } from "../scripts/curation/core";
+import { applyEdit, buildItemSource, captionUrl, extractProduct, findItemBlock, findRegisteredUrl, guessCategory, INSERT_MARKER, insertItem, itemField, nextCuratedId, parseAddCommand, parseAddUrl, parseEditCommand, parsePhotoCaption, parseVisionResult, screenshotProduct, screenshotPrompt, setItemImage, toWon } from "../scripts/curation/core";
 
 const ld = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`;
 
@@ -173,5 +173,97 @@ describe("스크린샷 인식 결과 검사", () => {
   it("지시문은 사진 속 글자를 지시로 따르지 말라고 한다", () => {
     assert.match(screenshotPrompt("shot.jpg"), /shot\.jpg/);
     assert.match(screenshotPrompt("shot.jpg"), /지시가 아니다/);
+  });
+});
+
+describe("원격 수정 (/edit · /photo)", () => {
+  const sample = [
+    "const ITEMS: CuratedItem[] = [",
+    "  {",
+    "    ...AIRPODS,",
+    '    id: "c18",',
+    '    name: "애플 에어팟 5",',
+    "    price: 199_000,",
+    "    pieceUnit: 10_000,",
+    '    imageUrl: "/images/curated/c16.jpg",',
+    "    options: [",
+    '      { id: "usbc", label: "기본", price: 199_000, imageUrl: "/images/curated/c16.jpg" },',
+    "    ],",
+    "  },",
+    "  {",
+    '    // 2026-12-05 텔레그램 스크린샷으로 등록',
+    '    id: "c25",',
+    '    brand: "A.P.C.",',
+    '    name: "Envelope Coin Purse",',
+    "    price: 341_496,",
+    "    pieceUnit: 10_000,",
+    '    emoji: "🎁",',
+    '    category: "리빙/취향",',
+    '    imageUrl: "/images/curated/c25.jpg",',
+    "  },",
+    `  ${INSERT_MARKER} — 설명`,
+    "];",
+  ].join("\n");
+
+  it("명령 해석", () => {
+    assert.deepEqual(parseEditCommand("/edit c25 카테고리 패션/잡화"), { ok: true, id: "c25", field: "category", value: "패션/잡화" });
+    assert.deepEqual(parseEditCommand("/edit C25 이름  아페쎄   반지갑 "), { ok: true, id: "c25", field: "name", value: "아페쎄 반지갑" });
+    assert.equal(parseEditCommand("/edit c25 색상 빨강").ok, false);
+    assert.equal(parseEditCommand("/edit c25 가격").ok, false);
+    assert.equal(parsePhotoCaption("/photo c25"), "c25");
+    assert.equal(parsePhotoCaption("/photo@mogiving_office_bot C7 새 사진"), "c7");
+    assert.equal(parsePhotoCaption("이거보고 해줘"), null);
+  });
+
+  it("카테고리 수정은 이모지도 맞추고, 다른 카드는 그대로", () => {
+    const r = applyEdit(sample, "c25", "category", "패션/잡화");
+    assert.ok(r.ok);
+    assert.equal(itemField(r.source, "c25", "category"), "패션/잡화");
+    assert.equal(itemField(r.source, "c25", "emoji"), "👜");
+    assert.equal(r.source.split("c25")[0], sample.split("c25")[0]);
+    assert.equal(applyEdit(sample, "c25", "category", "식품").ok, false);
+  });
+
+  it("이름·가격(단가 다시 계산)·링크", () => {
+    const n = applyEdit(sample, "c25", "name", "아페쎄 반지갑");
+    assert.ok(n.ok && itemField(n.source, "c25", "name") === "아페쎄 반지갑");
+    const p = applyEdit(sample, "c25", "price", "1,319,000");
+    assert.ok(p.ok);
+    assert.equal(itemField(p.source, "c25", "price"), 1_319_000);
+    assert.equal(itemField(p.source, "c25", "pieceUnit"), 30_000);
+    assert.match(p.source, /price: 1_319_000,/);
+    assert.equal(applyEdit(sample, "c18", "price", "10000").ok, false, "옵션 가격이 있는 카드");
+    assert.equal(applyEdit(sample, "c99", "name", "x").ok, false);
+    const u = applyEdit(sample, "c25", "url", "apc-korea.com/p/1");
+    assert.ok(u.ok && itemField(u.source, "c25", "url") === "https://apc-korea.com/p/1");
+  });
+
+  it("펼침으로 들어온 항목은 id 줄 아래에 새로 넣는다", () => {
+    const r = applyEdit(sample, "c18", "category", "리빙/취향");
+    assert.ok(r.ok);
+    assert.match(r.source, /id: "c18",\n {4}category: "리빙\/취향",/);
+  });
+
+  it("사진 교체: 예전 사진·옵션 사진 여부", () => {
+    const r = setItemImage(sample, "c25", "/images/curated/c25-20261205.jpg");
+    assert.equal(r.previous, "/images/curated/c25.jpg");
+    assert.equal(r.optionImages, false);
+    assert.equal(itemField(r.source, "c25", "imageUrl"), "/images/curated/c25-20261205.jpg");
+    assert.equal(setItemImage(sample, "c18", "/x.jpg").optionImages, true);
+    assert.throws(() => setItemImage(sample, "c99", "/x.jpg"));
+  });
+
+  it("실제 큐레이션 파일의 카드도 찾는다 (CRLF 포함)", () => {
+    const real = readFileSync("data/curatedItems.ts", "utf8");
+    for (const id of ["c18", "c21", "c25"]) assert.ok(findItemBlock(real, id), id);
+    assert.equal(findItemBlock(real, "c02"), null, "이전 큐레이션(lib/mock.ts)은 대상 아님");
+    const crlf = sample.replace(/\n/g, "\r\n");
+    const r = applyEdit(crlf, "c25", "name", "새 이름");
+    assert.ok(r.ok && itemField(r.source, "c25", "name") === "새 이름" && !/[^\r]\n/.test(r.source));
+  });
+
+  it("영문 상품명 카테고리 추정 (단어 경계)", () => {
+    assert.equal(guessCategory({ name: "Envelope Coin Purse", brand: "A.P.C.", url: "https://www.apc-korea.com/p" }), "패션/잡화");
+    assert.equal(guessCategory({ name: "Escape room kit", brand: "X", url: "https://x.com/p" }), "리빙/취향");
   });
 });
