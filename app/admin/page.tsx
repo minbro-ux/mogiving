@@ -60,7 +60,7 @@ export default async function AdminPage({ searchParams }: Props) {
       <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold">모기빙 운영자 대시보드</h1>
-          <p className="mt-1 text-sm text-gray-500">입금 대기 {waiting.filter((d) => d.status === "pending").length}건 · 공동 선물 {rows.length}건 · 최신 등록순 · 발주 대기 {rows.filter((r) => r.deliveryRequestedAt).length}건 · 상품권 전환 신청 {rows.filter((r) => r.voucher).length}건</p>
+          <p className="mt-1 text-sm text-gray-500">입금 대기 {waiting.filter((d) => d.status === "pending").length}건 · 공동 선물 {rows.length}건 · 최신 등록순 · 발주 대기 {rows.filter((r) => r.deliveryRequestedAt).length}건 · 상품권 발송 필요 {rows.filter((r) => r.voucher && !r.voucher.sentAt).length}건</p>
         </div>
         <div className="flex items-center gap-2">
           <a href="/api/admin/export" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
@@ -150,13 +150,19 @@ export default async function AdminPage({ searchParams }: Props) {
                 </td>
                 <td className="px-3 py-3">
                   {r.voucher && (
-                    <div className="mb-2 rounded-lg bg-blue-50 p-2 text-xs text-blue-900">
+                    <div className={`mb-2 rounded-lg p-2 text-xs ${r.voucher.sentAt ? "bg-green-50 text-green-900" : "bg-blue-50 text-blue-900"}`}>
                       <div className="font-semibold">
-                        상품권 전환 신청 {kstDateTime(r.voucher.requestedAt)} · 발송 필요
+                        상품권 전환 신청 {kstDateTime(r.voucher.requestedAt)} · {r.voucher.sentAt ? `발송 완료 ${kstDateTime(r.voucher.sentAt)}` : "발송 필요"}
                       </div>
                       <div className="mt-0.5">
                         {r.voucher.type} {won(r.voucher.amount)} → {r.voucher.name} {r.voucher.phone}
                       </div>
+                      {!r.voucher.sentAt && (
+                        <form action="/api/admin/voucher" method="post" className="mt-1.5">
+                          <input type="hidden" name="shareId" value={r.id} />
+                          <button className="rounded-md bg-blue-700 px-2.5 py-1 font-semibold text-white hover:bg-blue-800">발송 완료로 변경</button>
+                        </form>
+                      )}
                     </div>
                   )}
                   {r.deliveryRequestedAt && (
@@ -192,6 +198,8 @@ const NOTICE_TEXT: Record<string, { tone: "ok" | "warn"; text: string }> = {
   already: { tone: "ok", text: "이미 확인된 입금이에요." },
   canceled: { tone: "ok", text: "송금 요청을 취소했어요." },
   refunded: { tone: "ok", text: "반환 완료로 표시했어요." },
+  voucher_sent: { tone: "ok", text: "모바일 상품권을 발송 완료로 표시했어요." },
+  voucher_missing: { tone: "warn", text: "상품권 전환 신청을 찾지 못했어요." },
   order_closed: { tone: "warn", text: "이미 처리(확인·취소)된 요청이에요." },
   order_not_found: { tone: "warn", text: "송금 요청을 찾지 못했어요." },
   bad_request: { tone: "warn", text: "요청이 올바르지 않아요." },

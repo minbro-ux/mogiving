@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, ChevronRight, Clock, Flag, Eye, EyeOff, Lock, Map as MapIcon, MapPin, Plus, Share2, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
+import { CheckCircle2, ChevronRight, Clock, Copy, Flag, Eye, EyeOff, KeyRound, Lock, Map as MapIcon, MapPin, Plus, Share2, ShieldCheck, Smartphone, Sparkles, UserCheck } from "lucide-react";
 import type { MyPendingDeposit } from "@/lib/deposit";
-import { dDay, percent, shortWon, timeAgo, won } from "@/lib/format";
+import { dDay, kstDateTime, kstMonthDay, percent, shortWon, timeAgo, won } from "@/lib/format";
 import { FEE_PERCENT, feeAmount } from "@/lib/fee";
 import { VOUCHER_SEND_BUSINESS_DAYS } from "@/lib/policy";
 import { sumAmount } from "@/lib/mock";
@@ -13,6 +13,7 @@ import { GiftNotice } from "./GiftNotice";
 import { NextWishSheet } from "./ShopScreen";
 import { StakeCardSheet, StakeMapSheet } from "./StakeMap";
 import { BottomCTA, Button, Eyebrow, PieceGrid, ProductThumb, Segmented, Switch } from "./ui";
+import { useNow } from "./useNow";
 
 export type Role = "owner" | "friend";
 
@@ -30,6 +31,8 @@ export function FundingScreen({
   onToast,
   onCreateNext,
   onReport,
+  onClaim,
+  ownerCode,
 }: {
   funding: Funding;
   role: Role;
@@ -47,6 +50,10 @@ export function FundingScreen({
   onCreateNext: (f: Funding) => void;
   /** 하단 [부적절한 선물 신고하기]. 받는 사람 본인 화면에서는 숨긴다 */
   onReport?: () => void;
+  /** 공유 링크로 들어온 화면에서 [내가 만든 선물인가요? 수령 신청하기] (기간이 끝난 선물) */
+  onClaim?: () => void;
+  /** 받는 사람 화면: 다른 기기에서 받는 사람 화면을 열 때 쓰는 수령 코드 */
+  ownerCode?: string | null;
 }) {
   const [showAmounts, setShowAmounts] = useState(true);
   const [stakeOpen, setStakeOpen] = useState(false);
@@ -232,6 +239,19 @@ export function FundingScreen({
         <GiftNotice />
       </section>
 
+      {!isOwner && onClaim && phase !== "active" && (
+        <div className="px-5 pt-6">
+          <button
+            onClick={onClaim}
+            className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-ink bg-white px-4 py-3.5 text-[15px] font-bold text-ink active:bg-grey-100"
+          >
+            <UserCheck size={17} /> 내가 만든 선물인가요? 수령 신청하기
+          </button>
+        </div>
+      )}
+
+      {isOwner && ownerCode && <OwnerCodeCard code={ownerCode} onToast={onToast} />}
+
       {!isOwner && onReport && (
         <div className="flex justify-center px-5 pt-4">
           <button onClick={onReport} className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-[13px] font-semibold text-grey-500 underline-offset-2 hover:underline active:bg-grey-100">
@@ -300,13 +320,15 @@ export function FundingScreen({
  */
 function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pieces: { filled: number; total: number } }) {
   const { phase, deadline, resolution } = funding;
-  const left = deadline - Date.now();
+  // 남은 기간은 화면이 뜬 뒤에 계산한다 (서버와 브라우저의 시각 차이로 하이드레이션 오류가 나지 않게)
+  const now = useNow();
+  const left = now === null ? Infinity : deadline - now;
   const urgent = phase === "active" && left > 0 && left <= 2 * DAY;
   const sticker =
     phase === "active" ? (
       <span className={`rotate-6 rounded-xl px-3 py-2 text-center font-display leading-none ${urgent ? "bg-coral text-white" : "bg-white text-ink"}`}>
         <span className="block text-[9px] font-extrabold tracking-[0.14em] opacity-70">D-DAY</span>
-        <span className="mt-1 block text-[22px] font-black">{dDay(deadline).replace("오늘 마감", "D-0")}</span>
+        <span className="mt-1 block text-[22px] font-black">{now === null ? "D-·" : dDay(deadline, now).replace("오늘 마감", "D-0")}</span>
       </span>
     ) : (
       <span className="rotate-6 rounded-xl bg-point px-3 py-2 text-center font-display leading-none text-on-point">
@@ -360,7 +382,7 @@ function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pi
       </div>
       <p className="relative mt-4 flex items-center justify-between font-display text-[10px] font-extrabold tracking-[0.14em] text-white/40">
         <span>MOGIVING · GIFT TOGETHER</span>
-        <span>{new Date(funding.deadline).toLocaleDateString("ko-KR", { month: "2-digit", day: "2-digit" }).replace(/\s/g, "")}</span>
+        <span>{kstMonthDay(funding.deadline)}</span>
       </p>
     </article>
   );
@@ -373,6 +395,7 @@ const TILT = ["-rotate-[1.4deg]", "rotate-[1deg]", "-rotate-[0.6deg]", "rotate-[
 
 /** 포스트잇·엽서 카드로 쌓이는 롤링페이퍼 (2열) */
 function Postcards({ participants, ownerName, showAmount, pending }: { participants: Participant[]; ownerName: string; showAmount: boolean; pending?: boolean }) {
+  const now = useNow();
   return (
     <ul className="mt-4 columns-2 gap-3 [column-fill:_balance]">
       {participants.map((p, i) => (
@@ -389,7 +412,7 @@ function Postcards({ participants, ownerName, showAmount, pending }: { participa
                 From. {p.nickname}
                 {p.isMe && <span className="ml-1 rounded bg-ink px-1 py-[1px] text-[9px] text-white">나</span>}
               </p>
-              <p className="text-[10px] text-grey-500">{pending ? "입금 확인 중" : timeAgo(p.createdAt)}</p>
+              <p className="text-[10px] text-grey-500">{pending ? "입금 확인 중" : now === null ? "\u00A0" : timeAgo(p.createdAt, now)}</p>
             </div>
             {showAmount && <span className="shrink-0 rounded-full bg-ink px-2 py-0.5 font-display text-[11px] font-extrabold text-point">{shortWon(p.amount)}</span>}
           </div>
@@ -627,10 +650,50 @@ function VoucherCard({ voucher: v, ownerName, isOwner }: { voucher: FundingVouch
       <dl className="mt-3 space-y-2 rounded-xl bg-canvas p-3.5 text-[13px]">
         {v.voucherType && <PayRow k="상품권 종류" v={v.voucherType} />}
         {v.amount !== undefined && <PayRow k="전환 금액 (수수료 제외)" v={won(v.amount)} />}
-        <PayRow k="신청 일시" v={new Date(v.requestedAt).toLocaleString("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" })} />
+        <PayRow k="신청 일시" v={kstDateTime(v.requestedAt)} />
+        {v.sentAt && <PayRow k="발송 완료" v={kstDateTime(v.sentAt)} />}
       </dl>
-      <p className="mt-3 text-[13px] leading-relaxed text-grey-600">영업일 기준 {VOUCHER_SEND_BUSINESS_DAYS}일 이내 입력하신 휴대폰 번호로 모바일 상품권을 보내드려요.</p>
+      <p className="mt-3 text-[13px] leading-relaxed text-grey-600">
+        {v.sentAt ? "입력하신 휴대폰 번호로 모바일 상품권을 보내드렸어요. 문자 메시지함을 확인해 주세요." : `영업일 기준 ${VOUCHER_SEND_BUSINESS_DAYS}일 이내 입력하신 휴대폰 번호로 모바일 상품권을 보내드려요.`}
+      </p>
     </div>
   );
 }
 
+
+/* ------------------------------- 수령 코드 ------------------------------- */
+
+/** 받는 사람 화면에만: 다른 기기(새 휴대폰·다른 브라우저)에서 받는 사람 화면을 열 때 입력하는 코드 */
+function OwnerCodeCard({ code, onToast }: { code: string; onToast: (msg: string) => void }) {
+  const [shown, setShown] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      onToast("수령 코드를 복사했어요. 안전한 곳에 보관해 주세요");
+    } catch {
+      setShown(true);
+      onToast("복사하지 못했어요. 코드를 직접 길게 눌러 복사해 주세요");
+    }
+  };
+  return (
+    <section className="px-5 pt-6">
+      <div className="rounded-2xl border border-line bg-white p-4">
+        <p className="flex items-center gap-1.5 text-[14px] font-bold text-ink">
+          <KeyRound size={15} /> 수령 코드
+        </p>
+        <p className="mt-1 text-[12px] leading-relaxed text-grey-500">
+          다른 기기에서 이 선물을 받을 때 [내가 만든 선물인가요? 수령 신청하기]에 입력해요. 친구에게는 알려주지 마세요.
+        </p>
+        <div className="mt-2.5 flex items-center gap-2">
+          <code className="min-w-0 flex-1 truncate rounded-lg bg-canvas px-3 py-2 font-mono text-[13px] text-grey-800">{shown ? code : `${code.slice(0, 4)}${"•".repeat(12)}`}</code>
+          <button onClick={() => setShown((v) => !v)} className="shrink-0 rounded-lg border border-line px-2.5 py-2 text-[12px] font-semibold text-grey-600 active:bg-grey-100">
+            {shown ? "숨기기" : "보기"}
+          </button>
+          <button onClick={copy} className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-ink px-2.5 py-2 text-[12px] font-bold text-point active:opacity-80">
+            <Copy size={13} /> 복사
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "crypto";
+import { isClaimToken } from "./ownerClaim";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 import { isGiftStatus } from "./giftStatus";
@@ -13,7 +14,7 @@ import type { GiftStatus, ShippingAddress } from "./types";
 export type StoredContribution = { id: string; nickname: string; message: string; amount: number; createdAt: number };
 
 /** 모바일 상품권 전환 신청. type·amount는 수령인에게만 내보낸다 */
-export type FundingVoucherInfo = { requestedAt: number; type?: string; amount?: number };
+export type FundingVoucherInfo = { requestedAt: number; type?: string; amount?: number; /** 운영자가 상품권을 보낸 시각 (받는 사람에게만) */ sentAt?: number };
 
 export type ContributionSummary = {
   goal: number | null;
@@ -31,7 +32,11 @@ export type ContributionSummary = {
   voucher?: FundingVoucherInfo | null;
   /** 배송 접수 기록. 배송지는 수령인 key가 맞을 때만 담는다 */
   delivery?: FundingDelivery | null;
+  /** 받는 사람이 발급받아 처리 대기 중인 차액 입금 코드 (받는 사람에게만). 있으면 모바일 상품권 전환을 막는다 */
+  topup?: PendingTopup | null;
 };
+
+export type PendingTopup = { orderId: string; depositCode: string; amount: number; status: "issued" | "pending" };
 
 export type FundingDelivery = { requestedAt: number; shipping?: ShippingAddress };
 
@@ -60,9 +65,14 @@ const KNOWN_DB_ERRORS: ContributeErrorCode[] = ["share_not_found", "funding_clos
 /** 차액 결제로 기록되는 참여의 표시 이름 */
 export const TOPUP_NICKNAME = "차액 결제";
 
-type StoredVoucher = { requestedAt?: number; type?: string; amount?: number } | null | undefined;
+type StoredVoucher = { requestedAt?: number; type?: string; amount?: number; sentAt?: number } | null | undefined;
 const voucherInfo = (v: StoredVoucher, isOwner: boolean): FundingVoucherInfo | null =>
-  v ? { requestedAt: typeof v.requestedAt === "number" ? v.requestedAt : Date.now(), ...(isOwner ? { type: v.type, amount: v.amount } : {}) } : null;
+  v
+    ? {
+        requestedAt: typeof v.requestedAt === "number" ? v.requestedAt : Date.now(),
+        ...(isOwner ? { type: v.type, amount: v.amount, ...(typeof v.sentAt === "number" ? { sentAt: v.sentAt } : {}) } : {}),
+      }
+    : null;
 
 interface ContributionStore {
   contribute(shareId: string, input: { nickname: string; message: string; amount: number }): Promise<ContributeResult>;
@@ -132,7 +142,7 @@ function supabaseStore(url: string, serviceKey: string): ContributionStore {
         (await shareRes.json()) as { goal: number | null; collected_amount: number; contribution_count: number; key_hash: string; gift_status?: string; voucher_request?: StoredVoucher }[]
       )[0];
       if (!share) return null;
-      const isOwner = !!ownerKey && hashKey(ownerKey) === share.key_hash;
+      const isOwner = !!ownerKey && (hashKey(ownerKey) === share.key_hash || isClaimToken(shareId, ownerKey));
       const listRes = await call(`/mogiving_contributions?share_id=eq.${encodeURIComponent(shareId)}&select=id,nickname,message,amount,created_at&order=created_at.asc&limit=1000`);
       if (!listRes.ok) throw new ContributeError("store_unavailable", `supabase contributions ${listRes.status}`, await readError(listRes));
       const rows = (await listRes.json()) as { id: string; nickname: string; message: string; amount: number; created_at: string }[];
@@ -218,7 +228,7 @@ function fileStore(): ContributionStore {
     async summary(shareId, ownerKey) {
       const share = (await readJson<Record<string, Share>>(sharesFile, {}))[shareId];
       if (!share) return null;
-      const isOwner = !!ownerKey && hashKey(ownerKey) === share.keyHash;
+      const isOwner = !!ownerKey && (hashKey(ownerKey) === share.keyHash || isClaimToken(shareId, ownerKey));
       const list = (await readJson<Record<string, StoredContribution[]>>(file, {}))[shareId] ?? [];
       return {
         goal: goalOf(share),

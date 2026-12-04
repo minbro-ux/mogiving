@@ -1,6 +1,7 @@
 import { getShareForOps, type VoucherRequest } from "./shareStore";
 import { deliveryRequestedMessage, depositSubmittedMessage, giftCompletedMessage, giftCreatedMessage, sendTelegramAlert, voucherRequestedMessage } from "./telegram";
 import type { SharePayload } from "./share";
+import { PRODUCTION_ORIGIN } from "./site";
 import type { ShippingAddress } from "./types";
 
 /**
@@ -53,3 +54,11 @@ export const alertGiftCreated = (shareId: string) =>
 
 /** 💸 송금 완료 신고 (입금 코드·선물 제목·보낸 사람·금액) */
 export const alertDepositSubmitted = (a: Parameters<typeof depositSubmittedMessage>[0]) => safely("송금 완료", () => sendTelegramAlert(depositSubmittedMessage(a)));
+
+/** 🔑 다른 기기에서 연락처 확인으로 받는 사람 화면이 열림 (상품권 신청이 이어지면 받는 번호가 본인인지 확인용) */
+export const alertOwnerClaimed = (shareId: string, productName: string) =>
+  safely("받는 사람 확인", () =>
+    sendTelegramAlert(
+      [`${String.fromCodePoint(0x1f511)} 다른 기기에서 받는 사람 화면 열림 (연락처 확인)`, `선물: ${productName}`, `링크: ${PRODUCTION_ORIGIN}/f/${shareId}`].join("\n"),
+    ),
+  );

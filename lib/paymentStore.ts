@@ -88,6 +88,8 @@ interface PaymentStore {
   cancel(orderId: string): Promise<void>;
   listRefundAttention(limit: number): Promise<RefundAttention[]>;
   markRefundDone(orderId: string): Promise<void>;
+  /** 이 선물에 아직 처리되지 않은(issued·pending) 차액 송금 주문. 없으면 null */
+  openTopup(shareId: string): Promise<DepositOrder | null>;
 }
 
 /* ------------------------------ Supabase (배포용) ------------------------------ */
@@ -259,6 +261,13 @@ function supabaseStore(url: string, serviceKey: string): PaymentStore {
       });
       if (!res.ok) throw await fail("markRefundDone", res);
     },
+
+    async openTopup(shareId) {
+      const res = await call(`/mogiving_payment_orders?share_id=eq.${encodeURIComponent(shareId)}&kind=eq.topup&payment_method=eq.transfer&status=in.(issued,pending)&select=${COLS}&order=created_at.desc&limit=1`);
+      if (!res.ok) throw await fail("openTopup", res);
+      const r = ((await res.json()) as OrderRow[])[0];
+      return r ? fromRow(r) : null;
+    },
   };
 }
 
@@ -388,6 +397,10 @@ function fileStore(): PaymentStore {
           await save(all);
         }
       }),
+    openTopup: async (shareId) =>
+      Object.values(await load())
+        .filter((o) => o.shareId === shareId && o.kind === "topup" && open(o))
+        .sort((a, b) => b.createdAt - a.createdAt)[0] ?? null,
   };
 }
 
@@ -425,6 +438,8 @@ export const confirmDepositOrder = (orderId: string) => store.confirm(orderId);
 export const cancelDepositOrder = (orderId: string) => store.cancel(orderId);
 export const listRefundAttention = (limit: number) => store.listRefundAttention(limit);
 export const markRefundDone = (orderId: string) => store.markRefundDone(orderId);
+/** 받는 사람이 차액 입금 코드를 받아 처리 대기 중인 주문 (있으면 모바일 상품권 전환을 막는다) */
+export const openTopupOrder = (shareId: string) => store.openTopup(shareId);
 
 /** 참여 요약 + 공동 선물 상태 + 배송 접수. 화면 동기화와 공유 화면이 함께 쓴다 */
 /** 주문 번호 형식 (newDepositOrderId) */
@@ -439,12 +454,14 @@ export async function getFundingSummary(shareId: string, ownerKey?: string, myOr
   const goal = summary.goal && summary.goal > 0 ? summary.goal : share ? goalWithFee(share.p.price) : 0;
   const status = giftStatusOf({ stored: summary.status, collected: summary.collected, goal, deadline: share?.d ?? Date.now() });
   const stored = await getDelivery(shareId);
-  // 배송지는 수령인에게만 내보낸다
-  const isOwner = !!stored && !!ownerKey && (await verifyShareKey(shareId, ownerKey));
+  // 배송지·차액 입금 코드는 수령인에게만 내보낸다
+  const isOwner = !!ownerKey && (await verifyShareKey(shareId, ownerKey));
+  const open = isOwner && status === "PENDING_CHOICE" && !stored ? await store.openTopup(shareId) : null;
+  const topup = open && (open.status === "issued" || open.status === "pending") ? { orderId: open.orderId, depositCode: open.depositCode, amount: open.amount, status: open.status } : null;
   const delivery = stored && { requestedAt: stored.requestedAt, ...(isOwner && stored.shipping ? { shipping: stored.shipping } : {}) };
   const ids = [...new Set(myOrderIds.filter((id) => DEPOSIT_ORDER_ID_RE.test(id)))].slice(0, MAX_MY_ORDERS);
   const mine = ids.length ? await store.mine(shareId, ids) : undefined;
-  return { ...summary, status, delivery, ...(mine ? { mine } : {}) };
+  return { ...summary, status, delivery, ...(isOwner ? { topup } : {}), ...(mine ? { mine } : {}) };
 }
 
 /** 지금 이 선물에 보낼 수 있는지. 선물을 읽지 못하면 null */

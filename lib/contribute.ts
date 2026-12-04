@@ -26,7 +26,7 @@ export async function fetchContributionSummary(shareId: string, ownerKey?: strin
 }
 
 const DELIVERY_ERRORS: Record<string, string> = {
-  forbidden: "이 선물을 만든 기기에서만 접수할 수 있어요",
+  forbidden: "받는 사람 확인이 필요해요. [내가 만든 선물인가요? 수령 신청하기]로 다시 확인해 주세요",
   funding_not_achieved: "100% 완성된 선물만 배송을 접수할 수 있어요",
   bad_shipping: "받는 분, 연락처, 주소를 다시 확인해 주세요",
 };
@@ -46,7 +46,8 @@ export async function requestDelivery(shareId: string, key: string, shipping: Sh
 }
 
 const VOUCHER_ERRORS: Record<string, string> = {
-  forbidden: "이 선물을 만든 기기에서만 신청할 수 있어요",
+  forbidden: "받는 사람 확인이 필요해요. [내가 만든 선물인가요? 수령 신청하기]로 다시 확인해 주세요",
+  topup_in_progress: "이미 차액 입금 코드를 받아서 모바일 상품권으로 바꿀 수 없어요. 입금하지 않을 거라면 운영자에게 입금 요청 취소를 부탁해 주세요",
   voucher_unavailable: "기간이 끝난 미완성 선물만 모바일 상품권으로 받을 수 있어요. 화면을 새로고침해 주세요",
   bad_contact: "받는 분 이름과 휴대폰 번호를 다시 확인해 주세요",
   bad_voucher_type: "상품권 종류를 다시 골라 주세요",
@@ -70,6 +71,30 @@ export async function requestVoucher(
   }
 }
 
+export type OwnerClaimInput = { code: string } | { name: string; phone: string };
+
+const CLAIM_ERRORS: Record<string, string> = {
+  wrong_code: "수령 코드가 맞지 않아요. 다시 확인해 주세요",
+  wrong_contact: "선물을 만들 때 입력한 받는 분 이름·휴대폰 번호와 달라요",
+  no_contact: "이 선물은 만들 때 연락처를 입력하지 않아 수령 코드로만 확인할 수 있어요",
+  not_closed: "연락처 확인은 선물 기간이 끝난 뒤에 할 수 있어요. 지금은 수령 코드로 확인해 주세요",
+  bad_contact: "이름과 휴대폰 번호를 다시 확인해 주세요",
+  too_many_requests: "시도가 너무 많아요. 10분 뒤에 다시 시도해 주세요",
+  share_not_found: "선물을 찾지 못했어요",
+};
+
+/** 다른 기기에서 받는 사람 화면 열기. 성공하면 이 기기에 저장할 받는 사람 key를 돌려준다 */
+export async function claimOwnerView(shareId: string, input: OwnerClaimInput): Promise<{ ok: true; key: string } | { ok: false; message: string }> {
+  try {
+    const res = await fetch("/api/share/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shareId, ...input }) });
+    const body = (await res.json().catch(() => null)) as { ok: boolean; key?: string; error?: string } | null;
+    if (res.ok && body?.ok && body.key) return { ok: true, key: body.key };
+    return { ok: false, message: (body?.error && CLAIM_ERRORS[body.error]) || "확인하지 못했어요. 잠시 후 다시 시도해 주세요" };
+  } catch {
+    return { ok: false, message: "네트워크 연결을 확인하고 다시 시도해 주세요" };
+  }
+}
+
 /** 서버에 접수된 배송을 화면 상태로. 친구 시점에는 배송지가 오지 않으므로 빈 값이 된다 */
 export function giftFromDelivery(product: Product, participants: Participant[], shipping?: ShippingAddress): FundingGift {
   const extraPaid = participants.filter((p) => p.nickname === TOPUP_LABEL).reduce((s, p) => s + p.amount, 0);
@@ -78,7 +103,7 @@ export function giftFromDelivery(product: Product, participants: Participant[], 
 }
 
 export function voucherFromInfo(v: FundingVoucherInfo): FundingVoucher {
-  return { kind: "voucher", requestedAt: v.requestedAt, amount: v.amount, voucherType: v.type };
+  return { kind: "voucher", requestedAt: v.requestedAt, amount: v.amount, voucherType: v.type, ...(v.sentAt ? { sentAt: v.sentAt } : {}) };
 }
 
 /** 서버 상태 → 화면 단계와 결과 */

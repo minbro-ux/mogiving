@@ -58,7 +58,9 @@ export function toAdminView(r: AdminShareRow): AdminView {
     memo: s?.memo ?? "",
     deliveryRequestedAt: r.deliveryRequestedAt,
     status: r.voucher ? "CONVERTED_VOUCHER" : giftStatusOf({ stored: r.giftStatus, collected: raised, goal, deadline: p.d }),
-    statusLabel: GIFT_STATUS_LABEL[r.voucher ? "CONVERTED_VOUCHER" : giftStatusOf({ stored: r.giftStatus, collected: raised, goal, deadline: p.d })],
+    statusLabel: r.voucher?.sentAt
+      ? "모바일 상품권 발송 완료"
+      : GIFT_STATUS_LABEL[r.voucher ? "CONVERTED_VOUCHER" : giftStatusOf({ stored: r.giftStatus, collected: raised, goal, deadline: p.d })],
     voucher: r.voucher,
   };
 }

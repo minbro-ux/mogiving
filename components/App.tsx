@@ -3,20 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FundingScreen, type Role } from "@/components/FundingScreen";
 import { ParticipateSheet, ShareSheet } from "@/components/FundingSheets";
+import { ClaimSheet } from "@/components/ClaimSheet";
 import { ReportSheet } from "@/components/ReportSheet";
 import { ResolutionSheet } from "@/components/ResolutionSheet";
 import { ShopScreen } from "@/components/ShopScreen";
 import { Toast } from "@/components/ui";
 import { sumAmount } from "@/lib/mock";
 import { recallUploadedImage, rememberUploadedImage, uploadImage } from "@/lib/image";
-import { applySummary, fetchContributionSummary, recallMyContributions, requestDelivery, requestVoucher } from "@/lib/contribute";
+import { type OwnerClaimInput, applySummary, claimOwnerView, fetchContributionSummary, recallMyContributions, requestDelivery, requestVoucher } from "@/lib/contribute";
+import type { PendingTopup } from "@/lib/contributionStore";
 import { type DepositPrepareResult, type DepositTicket, type MyPendingDeposit, myPendingOrderIds, prepareDeposit, prepareTopupDeposit, recallMyDeposits, rememberMyDeposit, settleMyDeposits, submitDeposit } from "@/lib/deposit";
 import type { VoucherType } from "@/lib/policy";
-import { type ShortLink, fundingShareUrl, recallOwnerKey, registerShortLink, shareFunding, shortShareUrl, toStoredPayload } from "@/lib/share";
+import { type ShortLink, fundingShareUrl, recallOwnerKey, registerShortLink, rememberOwnerKey, shareFunding, shortShareUrl, toStoredPayload } from "@/lib/share";
 import type { Funding, Phase, Resolution, ShippingAddress } from "@/lib/types";
 
 type Screen = "shop" | "funding";
-type Sheet = "participate" | "share" | "resolve" | "report" | null;
+type Sheet = "participate" | "share" | "resolve" | "report" | "claim" | null;
 
 const needsChoice = (p?: Phase) => p === "achieved" || p === "under";
 
@@ -41,6 +43,8 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
   const [toast, setToast] = useState<string | null>(null);
   /** 이 기기에서 보낸 뒤 입금 확인을 기다리는 송금 */
   const [myPending, setMyPending] = useState<MyPendingDeposit[]>([]);
+  /** 받는 사람이 받아 둔 처리 대기 중 차액 입금 코드 (서버 기준) */
+  const [ownerTopup, setOwnerTopup] = useState<PendingTopup | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const showToast = useCallback((msg: string) => {
@@ -177,6 +181,7 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
       if (cancelled || !summary) return;
       // 입금이 확인된 내 송금은 '내가 보낸 엽서'로 옮기고, 남은 것만 입금 확인 중으로 보여준다 (내 주문 번호로 받은 결과로만 맞춘다)
       setMyPending(settleMyDeposits(syncShareId, summary.mine));
+      setOwnerTopup(summary.topup ?? null);
       const fundingId = currentFundingId.current;
       setFunding((f) => (f && f.id === fundingId ? applySummary(f, summary, recallMyContributions(syncShareId)) : f));
     };
@@ -203,6 +208,19 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
     const result = await shareFunding(funding, url);
     if (result === "copied") showToast("링크를 복사했어요. 친구에게 붙여넣어 보내보세요");
     else if (result === "failed") showToast("링크를 복사하지 못했어요. 잠시 후 다시 시도해주세요");
+  };
+
+  /** 다른 기기에서 [수령 신청하기]: 확인되면 받은 key를 이 기기에 저장하고 받는 사람 화면으로 바꾼다 (수령 모달은 자동으로 뜬다) */
+  const claimOwner = async (input: OwnerClaimInput) => {
+    if (!initialShareId) return { ok: false as const, message: "선물 링크를 다시 열어 주세요" };
+    const r = await claimOwnerView(initialShareId, input);
+    if (!r.ok) return r;
+    rememberOwnerKey(initialShareId, r.key);
+    setRestoredKey(r.key);
+    setRole("owner");
+    setSheet(null);
+    showToast("받는 사람(나)의 화면으로 바꿨어요");
+    return { ok: true as const };
   };
 
   const resolve = (r: Resolution) => {
@@ -270,6 +288,8 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
             onShare={share}
             onResolve={() => setSheet("resolve")}
             onReport={() => setSheet("report")}
+            onClaim={sharedVisit && initialShareId ? () => setSheet("claim") : undefined}
+            ownerCode={role === "owner" && !(sharedVisit && funding.id === initialFunding?.id) ? ownerLink()?.key ?? null : null}
             onToast={showToast}
             onCreateNext={(f) => {
               handleCreate(f);
@@ -299,8 +319,10 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
               onToast={showToast}
               onRequestVoucher={submitVoucher}
               onRequestDelivery={submitDelivery}
+              pendingTopup={ownerTopup}
             />
           )}
+          {sharedVisit && <ClaimSheet open={sheet === "claim"} onClose={() => setSheet(null)} onClaim={claimOwner} />}
         </>
       )}
 

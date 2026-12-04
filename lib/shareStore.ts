@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "crypto";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 import { getContributionSummary } from "./contributionStore";
+import { isClaimToken, nameKey, phoneDigits } from "./ownerClaim";
 import { FEE_PERCENT, goalWithFee, voucherAmount } from "./fee";
 import { isGiftStatus } from "./giftStatus";
 import { maxDeadline } from "./policy";
@@ -42,7 +43,10 @@ interface ShareStore {
   /** 관리자 페이지용 전체 목록 (배송지 포함, 최신 등록순) */
   list(): Promise<AdminShareRow[]>;
   /** 아직 접수되지 않았을 때만 배송지와 접수 시각을 저장한다 */
-  requestDelivery(id: string, keyHash: string, shipping: ShippingAddress): Promise<void>;
+  /** keyHash가 null이면 key 조건 없이 (받는 사람 확인 토큰으로 이미 확인한 경우) */
+  requestDelivery(id: string, keyHash: string | null, shipping: ShippingAddress): Promise<void>;
+  /** 상품권 발송 완료 표시. 신청이 없으면 false, 이미 표시돼 있으면 그 시각 그대로 */
+  markVoucherSent(id: string, sentAt: number): Promise<VoucherRequest | null>;
   getDelivery(id: string): Promise<StoredDelivery | null>;
   /** 기간이 끝난 미도달 선물을 모바일 상품권 전환 신청 상태(CONVERTED_VOUCHER)로 만든다 */
   convertVoucher(id: string, request: VoucherRequestInput): Promise<ConvertVoucherResult>;
@@ -55,7 +59,7 @@ interface ShareStore {
 /** 수령인이 입력하는 모바일 상품권 전환 정보 */
 export type VoucherRequestInput = { type: string; name: string; phone: string };
 /** 저장된 전환 신청. amount = 적립 금액에서 수수료를 뺀 원가 상당액 */
-export type VoucherRequest = VoucherRequestInput & { amount: number; collected: number; requestedAt: number };
+export type VoucherRequest = VoucherRequestInput & { amount: number; collected: number; requestedAt: number; /** 운영자가 /admin에서 발송 완료로 바꾼 시각 */ sentAt?: number };
 
 /** converted: 이번에 신청됨 · already: 이미 신청됨 · unavailable: 기간 종료 전이거나 완성·적립 0원 · not_found: 선물 없음 */
 export type ConvertVoucherResult = { result: "converted" | "already"; request: VoucherRequest } | { result: "unavailable" | "not_found" };
@@ -153,7 +157,8 @@ function supabaseStore(url: string, serviceKey: string): ShareStore {
     },
     async requestDelivery(id, keyHash, shipping) {
       const now = new Date().toISOString();
-      const res = await call(`?id=eq.${encodeURIComponent(id)}&key_hash=eq.${keyHash}&delivery_requested_at=is.null`, {
+      const keyFilter = keyHash ? `&key_hash=eq.${keyHash}` : "";
+      const res = await call(`?id=eq.${encodeURIComponent(id)}${keyFilter}&delivery_requested_at=is.null`, {
         method: "PATCH",
         headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ shipping, delivery_requested_at: now, updated_at: now }),
@@ -176,6 +181,22 @@ function supabaseStore(url: string, serviceKey: string): ShareStore {
       if ((r.result === "converted" || r.result === "already") && r.request) return { result: r.result, request: r.request };
       if (r.result === "unavailable" || r.result === "not_found") return { result: r.result };
       throw new Error(`supabase rpc mogiving_convert_voucher unexpected ${String(r.result).slice(0, 40)}`);
+    },
+    async markVoucherSent(id, sentAt) {
+      const res = await call(`?id=eq.${encodeURIComponent(id)}&select=voucher_request`, { method: "GET" });
+      if (!res.ok) throw new Error(`supabase markVoucherSent get ${res.status}`);
+      const cur = ((await res.json()) as { voucher_request: VoucherRequest | null }[])[0]?.voucher_request;
+      if (!cur) return null;
+      if (cur.sentAt) return cur;
+      const next = { ...cur, sentAt };
+      // 아직 발송 표시가 없을 때만 바꾼다 (두 번 눌러도 처음 시각 유지)
+      const up = await call(`?id=eq.${encodeURIComponent(id)}&voucher_request->>sentAt=is.null`, {
+        method: "PATCH",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ voucher_request: next, updated_at: new Date().toISOString() }),
+      });
+      if (!up.ok) throw new Error(`supabase markVoucherSent ${up.status}`);
+      return next;
     },
     async getOps(id) {
       const res = await call(`?id=eq.${encodeURIComponent(id)}&select=payload,shipping,goal,collected_amount`, { method: "GET" });
@@ -249,7 +270,7 @@ function fileStore(): ShareStore {
     async requestDelivery(id, keyHash, shipping) {
       const store = await load();
       const e = store[id];
-      if (!e || e.keyHash !== keyHash || e.deliveryRequestedAt) return;
+      if (!e || (keyHash && e.keyHash !== keyHash) || e.deliveryRequestedAt) return;
       store[id] = { ...e, shipping, deliveryRequestedAt: Date.now(), updatedAt: Date.now() };
       await save(store);
     },
@@ -269,6 +290,16 @@ function fileStore(): ShareStore {
       store[id] = { ...e, voucher, updatedAt: Date.now() };
       await save(store);
       return { result: "converted", request: voucher };
+    },
+    async markVoucherSent(id, sentAt) {
+      const store = await load();
+      const e = store[id];
+      if (!e?.voucher) return null;
+      if (e.voucher.sentAt) return e.voucher;
+      const voucher = { ...e.voucher, sentAt };
+      store[id] = { ...e, voucher, updatedAt: Date.now() };
+      await save(store);
+      return voucher;
     },
     async getOps(id) {
       const e = (await load())[id];
@@ -337,15 +368,40 @@ export async function getShare(id: string): Promise<SharePayload | null> {
 }
 
 /** 주최자 비밀 key 확인. 저장소 오류는 호출한 쪽에서 처리한다 (권한 없음과 구분) */
-export function verifyShareKey(id: string, key: string): Promise<boolean> {
-  if (!SHORT_ID_RE.test(id) || !key || key.length > 200) return Promise.resolve(false);
+export async function verifyShareKey(id: string, key: string): Promise<boolean> {
+  if (!SHORT_ID_RE.test(id) || !key || key.length > 200) return false;
+  // 다른 기기에서 연락처로 확인받은 토큰: 선물이 있으면 원래 key와 같게 본다
+  if (isClaimToken(id, key)) return (await store.get(id)) !== null;
   return store.verifyKey(id, hashKey(key));
+}
+
+/** 받는 사람 연락처 확인 결과 */
+export type OwnerContactCheck = "ok" | "not_found" | "no_contact" | "mismatch";
+
+/**
+ * 선물을 만들 때 입력한 배송지의 받는 분 이름·휴대폰 번호와 맞는지 (다른 기기에서 받는 사람 화면 열기).
+ * 배송지를 입력하지 않고 만든 선물은 no_contact (수령 코드로만 열 수 있다)
+ */
+export async function checkOwnerContact(id: string, name: string, phone: string): Promise<OwnerContactCheck> {
+  if (!SHORT_ID_RE.test(id)) return "not_found";
+  const ops = await store.getOps(id);
+  if (!ops) return "not_found";
+  const s = ops.shipping;
+  const savedPhone = s ? phoneDigits(s.phone ?? "") : "";
+  if (!s || savedPhone.length < 9 || !nameKey(s.name ?? "")) return "no_contact";
+  return savedPhone === phoneDigits(phone) && nameKey(s.name) === nameKey(name) ? "ok" : "mismatch";
+}
+
+/** /admin: 모바일 상품권 발송 완료 표시. 신청이 없으면 null */
+export function markVoucherSent(id: string) {
+  if (!SHORT_ID_RE.test(id)) return Promise.resolve(null);
+  return exclusive(() => store.markVoucherSent(id, Date.now()));
 }
 
 /** 배송 접수를 저장한다. 주최자 key 확인은 호출하는 쪽에서 먼저 한다 */
 export function requestDelivery(id: string, key: string, shipping: ShippingAddress) {
   const { name, phone, zonecode, address, detail, memo } = shipping;
-  return exclusive(() => store.requestDelivery(id, hashKey(key), { name, phone, ...(zonecode ? { zonecode } : {}), address, detail, ...(memo ? { memo } : {}) }));
+  return exclusive(() => store.requestDelivery(id, isClaimToken(id, key) ? null : hashKey(key), { name, phone, ...(zonecode ? { zonecode } : {}), address, detail, ...(memo ? { memo } : {}) }));
 }
 
 /** 배송 접수 기록. 배송지가 들어 있으므로 주최자가 아니면 호출한 쪽에서 빼고 내보낸다 */

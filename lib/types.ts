@@ -75,6 +75,8 @@ export type FundingVoucher = {
   amount?: number;
   voucherType?: string;
   requestedAt: number;
+  /** 운영자가 상품권을 보낸 시각 (수령인 화면에만) */
+  sentAt?: number;
 };
 
 export type Resolution = FundingGift | FundingVoucher;

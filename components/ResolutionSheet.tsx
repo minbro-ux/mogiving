@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowLeft, Clock, Gift, Landmark, MapPin, ShieldCheck, Smartphone, Truck } from "lucide-react";
-import type { FundingVoucherInfo } from "@/lib/contributionStore";
+import type { FundingVoucherInfo, PendingTopup } from "@/lib/contributionStore";
 import type { DepositPrepareResult, DepositTicket } from "@/lib/deposit";
 import { FEE_PERCENT, voucherAmount } from "@/lib/fee";
 import { won } from "@/lib/format";
@@ -36,6 +36,7 @@ export function ResolutionSheet({
   onRequestDelivery,
   onSubmitTopup,
   onToast,
+  pendingTopup,
 }: {
   open: boolean;
   funding: Funding;
@@ -51,6 +52,8 @@ export function ResolutionSheet({
   onRequestVoucher: (input: { voucherType: VoucherType; name: string; phone: string }) => Promise<ActionResult<{ voucher: FundingVoucherInfo }>>;
   /** 배송 접수를 서버에 저장한다. 돌려준 address가 실제로 접수된 배송지다 */
   onRequestDelivery: (address: ShippingAddress) => Promise<ActionResult<{ address: ShippingAddress }>>;
+  /** 서버에 남아 있는 처리 대기 중 차액 입금 코드 (다른 기기·새로고침 후에도 이어서 보여주고, 상품권 전환을 막는다) */
+  pendingTopup?: PendingTopup | null;
 }) {
   const { goal, product } = funding;
   const firstStep: Step = funding.phase === "achieved" ? "address" : "choice";
@@ -67,6 +70,12 @@ export function ResolutionSheet({
   const [processingText, setProcessingText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [ticket, setTicket] = useState<DepositTicket | null>(null);
+  // 서버에 남은 차액 입금 코드가 있으면 그대로 이어 쓴다
+  useEffect(() => {
+    if (pendingTopup && !ticket) setTicket({ orderId: pendingTopup.orderId, depositCode: pendingTopup.depositCode, amount: pendingTopup.amount, kind: "topup" });
+  }, [pendingTopup, ticket]);
+  /** 차액 입금 코드를 받았으면 모바일 상품권으로 바꿀 수 없다 */
+  const topupStarted = !!ticket || !!pendingTopup;
 
   useEffect(() => {
     if (!open) return;
@@ -217,13 +226,17 @@ export function ResolutionSheet({
               남은 차액 <b className="text-grey-900">{won(remaining)}</b>을 계좌로 보내면 입금 확인 후 선물이 100% 완성되고, 배송지를 입력하면 {product.mall || "쇼핑몰"}에서 실물로 보내드려요.
             </>
           }
-          action={<Button onClick={payTopup}>{won(remaining)} 보내고 실물 받기</Button>}
+          action={<Button onClick={payTopup}>{ticket ? `입금 안내 다시 보기 (코드 ${ticket.depositCode})` : `${won(remaining)} 보내고 실물 받기`}</Button>}
         />
         <ChoiceCard
           icon={<Smartphone size={20} />}
           title="B. 모바일 상품권으로 받기"
           body={
-            raised > 0 ? (
+            topupStarted ? (
+              <>
+                이미 차액 입금 코드{ticket ? ` (${ticket.depositCode})` : ""}를 받아서 모바일 상품권으로 바꿀 수 없어요. 입금하지 않을 거라면 운영자에게 입금 요청 취소를 부탁해 주세요.
+              </>
+            ) : raised > 0 ? (
               <>
                 모인 금액 {won(raised)}에서 수수료({FEE_PERCENT}%)를 뺀 <b className="text-grey-900">{won(voucherValue)}</b>을 모바일 상품권으로 받아요.
               </>
@@ -232,7 +245,7 @@ export function ResolutionSheet({
             )
           }
           action={
-            <Button variant="secondary" disabled={raised <= 0} onClick={() => setStep("voucher")}>
+            <Button variant="secondary" disabled={raised <= 0 || topupStarted} onClick={() => setStep("voucher")}>
               모바일 상품권으로 받기
             </Button>
           }
@@ -285,7 +298,7 @@ export function ResolutionSheet({
         </div>
         <ul className="mt-4 space-y-1.5 rounded-2xl bg-grey-50 p-4 text-[13px] leading-relaxed text-grey-600">
           <li>• 신청 후 영업일 기준 {VOUCHER_SEND_BUSINESS_DAYS}일 이내 입력한 번호로 모바일 상품권을 보내드려요.</li>
-          <li>• 신청하면 차액 송금(실물 받기)으로 바꿀 수 없어요.</li>
+          <li>• 신청하면 차액 송금(실물 받기)으로 바꿀 수 없어요. 차액 입금 코드를 받은 뒤에는 상품권으로 바꿀 수 없어요.</li>
           <li>• 상품권은 현금으로 돌려드리지 않아요.</li>
         </ul>
         <div className="pb-2" />

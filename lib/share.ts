@@ -175,7 +175,7 @@ export async function registerShortLink(f: Funding, prev?: ShortLink | null): Pr
 const ownerKeyName = (shareId: string) => `mogiving:owner-key:${shareId}`;
 
 /** 선물 기간은 며칠 뒤 끝나므로, 수령인이 다시 들어와 수령 방식을 고를 수 있게 기기에 남겨 둔다 */
-function rememberOwnerKey(shareId: string, key: string) {
+export function rememberOwnerKey(shareId: string, key: string) {
   try {
     localStorage.setItem(ownerKeyName(shareId), key);
   } catch {

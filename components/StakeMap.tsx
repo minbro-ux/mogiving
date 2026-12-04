@@ -2,11 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { Download, Instagram, MessageCircle, Sparkles } from "lucide-react";
-import { won } from "@/lib/format";
+import { kstDate, won } from "@/lib/format";
 import { sumAmount } from "@/lib/mock";
 import { pieceInfo } from "@/lib/pieces";
 import type { Funding, Product } from "@/lib/types";
 import { Badge, BottomSheet, Button, ProductThumb, Switch } from "./ui";
+import { useNow } from "./useNow";
 
 const STAKE_COLORS = ["#0064FF", "#F04452", "#03B26C", "#FE9800", "#8B5CF6", "#06B6D4", "#EC4899", "#65A30D"];
 
@@ -291,6 +292,7 @@ export function StakeCardSheet({
   onShared: (msg: string) => void;
 }) {
   const [showPct, setShowPct] = useState(true);
+  const now = useNow();
   const stakes = useMemo(() => computeStakes(funding), [funding]);
   const rest = remainingStake(funding);
   const product = funding.product;
@@ -344,7 +346,7 @@ export function StakeCardSheet({
           </div>
 
           <div className="mt-3 flex items-center justify-between border-t border-dashed border-grey-200 pt-3 text-[11px] text-grey-500">
-            <span>{funding.ownerName}님의 선물 · {new Date().toLocaleDateString("ko-KR")}</span>
+            <span>{funding.ownerName}님의 선물 · {now === null ? "" : kstDate(now)}</span>
             <span>#모기빙 #선물인증</span>
           </div>
         </div>
