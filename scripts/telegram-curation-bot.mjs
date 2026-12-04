@@ -391,7 +391,7 @@ async function check(url) {
   const product = html ? extractProduct(html, url) : null;
   if (!product) return console.log(`❌ 자동 추출 실패 — 실제로는 ${ADD_HELP} 안내`);
   const r = await register(product, { note: "점검", publish: false });
-  console.log(r.duplicate ? `ℹ️ 이미 등록된 상품 (${r.duplicate})` : doneMessage(product, r));
+  console.log(r.duplicate ? `ℹ️ 이미 등록된 상품 (${r.duplicate})` : doneMessage(product, r).replace("큐레이션 등록 및 운영 배포 완료!", "점검 통과 (등록·테스트·빌드 성공, 되돌림)"));
 }
 
 const args = process.argv.slice(2);
