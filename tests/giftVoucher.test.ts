@@ -208,12 +208,36 @@ describe("상태 계산과 금액", () => {
     assert.equal(giftStatusOf({ stored: "CONVERTED_VOUCHER", collected: 50, goal: 100, deadline: now - 1, now }), "CONVERTED_VOUCHER");
   });
 
-  it("voucherAmount는 goalWithFee의 역산이다", async () => {
+  it("voucherAmount: 수수료를 뺀 원가 상당액을 1,000원 단위로 내림", async () => {
     const { goalWithFee, voucherAmount } = await import("@/lib/fee");
     assert.equal(voucherAmount(0), 0);
+    assert.equal(voucherAmount(30_000), 28_000, "28,571 → 28,000");
+    assert.equal(voucherAmount(80_000), 76_000, "76,190 → 76,000");
     assert.equal(voucherAmount(10_500), 10_000);
-    assert.equal(voucherAmount(1_000), 952);
-    for (const price of [1_000, 12_345, 99_900]) assert.ok(voucherAmount(goalWithFee(price)) >= price, `${price}`);
+    assert.equal(voucherAmount(1_000), 0, "952원은 절사");
+    assert.equal(voucherAmount(1_050), 1_000);
+    for (const c of [1_234, 30_000, 47_777, 99_999, 1_234_567]) {
+      assert.equal(voucherAmount(c), Math.floor((c * 100) / 105 / 1000) * 1000, `${c}`);
+      assert.equal(voucherAmount(c) % 1000, 0);
+    }
+    // 원가의 1,000원 미만만 깎인다
+    for (const price of [1_000, 12_345, 99_900]) assert.ok(price - voucherAmount(goalWithFee(price)) < 1000, `${price}`);
+  });
+
+  it("지급 내역: 1만 원 단위는 고른 상품권, 1천 원 단위는 GS25 (5천·3천·1천 원권 최소 장수)", async () => {
+    const v = await import("@/lib/voucherSplit");
+    assert.deepEqual(v.splitVoucher(76_000), { main: 70_000, gs25: 6_000, gs25Pieces: [{ value: 5_000, count: 1 }, { value: 1_000, count: 1 }] });
+    assert.equal(v.voucherSplitText("신세계 모바일상품권", 76_000), "신세계 모바일상품권 70,000원 + GS25 모바일 상품권 6,000원");
+    assert.equal(v.voucherSplitText("신세계 모바일상품권", 70_000), "신세계 모바일상품권 70,000원", "잔액 0원이면 고른 상품권만");
+    assert.equal(v.voucherSplitText("스타벅스 e카드", 8_000), "GS25 모바일 상품권 8,000원", "1만 원 미만은 GS25만");
+    assert.equal(v.voucherSplitShort("신세계 모바일상품권", 76_000), "[신세계 모바일상품권 7만 원 + GS25 6천 원]");
+    assert.equal(v.voucherSplitShort("스타벅스 e카드", 28_000), "[스타벅스 e카드 2만 원 + GS25 8천 원]");
+    assert.equal(v.gs25PiecesText(9_000), "5천 원권 1장 + 3천 원권 1장 + 1천 원권 1장");
+    assert.equal(v.gs25PiecesText(4_000), "3천 원권 1장 + 1천 원권 1장");
+    for (let k = 1; k <= 9; k++) {
+      const s = v.splitVoucher(k * 1000);
+      assert.equal(s.gs25Pieces.reduce((n, p) => n + p.value * p.count, 0), k * 1000);
+    }
   });
 });
 

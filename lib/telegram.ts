@@ -1,4 +1,5 @@
 import { curationAlertText, curationCallbackData } from "./curationRequest";
+import { gs25PiecesText, splitVoucher, voucherSplitShort } from "./voucherSplit";
 import { won } from "./format";
 import { unescapeSurrogates } from "./unicodeText";
 import { PRODUCTION_ORIGIN } from "./site";
@@ -106,8 +107,9 @@ export function voucherRequestedMessage(a: { shareId: string; productName: strin
   return [
     "[🎁 모바일 상품권 전환 신청]",
     `수령인: ${a.name} / ${a.phone}`,
-    `전환 요청 원가 금액: ${won(a.amount)} (적립 금액 ${won(a.collected)}에서 수수료 제외)`,
+    `전환 금액: ${won(a.amount)} (적립 금액 ${won(a.collected)}에서 수수료 제외, 1,000원 단위 내림)`,
     `희망 상품권 종류: ${a.voucherType}`,
+    `보낼 내역: ${voucherSplitShort(a.voucherType, a.amount)}${splitVoucher(a.amount).gs25 > 0 ? ` (GS25 ${gs25PiecesText(splitVoucher(a.amount).gs25)})` : ""}`,
     `원래 선물: ${a.productName}`,
     `선물 페이지: ${giftUrl(a.shareId)}`,
   ].join("\n");

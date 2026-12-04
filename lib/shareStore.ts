@@ -58,7 +58,7 @@ interface ShareStore {
 
 /** 수령인이 입력하는 모바일 상품권 전환 정보 */
 export type VoucherRequestInput = { type: string; name: string; phone: string };
-/** 저장된 전환 신청. amount = 적립 금액에서 수수료를 뺀 원가 상당액 */
+/** 저장된 전환 신청. amount = 적립 금액에서 수수료를 뺀 원가 상당액을 1,000원 단위로 내린 금액 (lib/fee voucherAmount) */
 export type VoucherRequest = VoucherRequestInput & { amount: number; collected: number; requestedAt: number; /** 운영자가 /admin에서 발송 완료로 바꾼 시각 */ sentAt?: number };
 
 /** converted: 이번에 신청됨 · already: 이미 신청됨 · unavailable: 기간 종료 전이거나 완성·적립 0원 · not_found: 선물 없음 */
@@ -178,7 +178,20 @@ function supabaseStore(url: string, serviceKey: string): ShareStore {
       // 404 PGRST202: 함수 없음 → 마이그레이션(20261121000000_mogiving_gift_voucher_model.sql) 미적용
       if (!res.ok) throw new Error(`supabase rpc mogiving_convert_voucher ${res.status}`);
       const r = (await res.json()) as { result?: string; request?: VoucherRequest };
-      if ((r.result === "converted" || r.result === "already") && r.request) return { result: r.result, request: r.request };
+      if (r.result === "converted" && r.request) {
+        // 마이그레이션(20261205000000) 적용 전의 DB 함수는 원 단위로 내림해 저장한다 → 1,000원 단위 금액으로 바로잡는다
+        const amount = voucherAmount(r.request.collected);
+        if (r.request.amount === amount) return { result: "converted", request: r.request };
+        const fixed = { ...r.request, amount };
+        const up = await call(`?id=eq.${encodeURIComponent(id)}`, {
+          method: "PATCH",
+          headers: { Prefer: "return=minimal" },
+          body: JSON.stringify({ voucher_request: fixed, updated_at: new Date().toISOString() }),
+        });
+        if (!up.ok) throw new Error(`supabase voucher amount fix ${up.status}`);
+        return { result: "converted", request: fixed };
+      }
+      if (r.result === "already" && r.request) return { result: "already", request: r.request };
       if (r.result === "unavailable" || r.result === "not_found") return { result: r.result };
       throw new Error(`supabase rpc mogiving_convert_voucher unexpected ${String(r.result).slice(0, 40)}`);
     },
@@ -285,7 +298,7 @@ function fileStore(): ShareStore {
       if (e.voucher) return { result: "already", request: e.voucher };
       const goal = e.payload.x?.g || e.payload.p.price;
       const collected = (await getContributionSummary(id))?.collected ?? 0;
-      if (e.deliveryRequestedAt || collected <= 0 || collected >= goal || e.payload.d > Date.now()) return { result: "unavailable" };
+      if (e.deliveryRequestedAt || voucherAmount(collected) <= 0 || collected >= goal || e.payload.d > Date.now()) return { result: "unavailable" };
       const voucher: VoucherRequest = { ...request, amount: voucherAmount(collected), collected, requestedAt: Date.now() };
       store[id] = { ...e, voucher, updatedAt: Date.now() };
       await save(store);

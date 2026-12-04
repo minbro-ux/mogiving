@@ -6,6 +6,7 @@ import type { MyPendingDeposit } from "@/lib/deposit";
 import { dDay, kstDateTime, kstMonthDay, percent, shortWon, timeAgo, won } from "@/lib/format";
 import { FEE_PERCENT, feeAmount } from "@/lib/fee";
 import { VOUCHER_SEND_BUSINESS_DAYS } from "@/lib/policy";
+import { voucherSplitText } from "@/lib/voucherSplit";
 import { sumAmount } from "@/lib/mock";
 import { pieceInfo } from "@/lib/pieces";
 import type { Funding, FundingGift, FundingVoucher, GiftReason, Participant, ShippingAddress } from "@/lib/types";
@@ -650,6 +651,7 @@ function VoucherCard({ voucher: v, ownerName, isOwner }: { voucher: FundingVouch
       <dl className="mt-3 space-y-2 rounded-xl bg-canvas p-3.5 text-[13px]">
         {v.voucherType && <PayRow k="상품권 종류" v={v.voucherType} />}
         {v.amount !== undefined && <PayRow k="전환 금액 (수수료 제외)" v={won(v.amount)} />}
+        {v.amount !== undefined && v.voucherType && <PayRow k="지급 내역" v={voucherSplitText(v.voucherType, v.amount)} />}
         <PayRow k="신청 일시" v={kstDateTime(v.requestedAt)} />
         {v.sentAt && <PayRow k="발송 완료" v={kstDateTime(v.sentAt)} />}
       </dl>

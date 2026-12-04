@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { adminConfigured, isAdmin } from "@/lib/adminAuth";
 import { kstDateTime, toAdminView } from "@/lib/adminRows";
 import { won } from "@/lib/format";
+import { gs25PiecesText, splitVoucher, voucherSplitShort } from "@/lib/voucherSplit";
 import { type DepositAdminRow, type DepositStatus, type RefundAttention, listDepositOrders, listRefundAttention } from "@/lib/paymentStore";
 import { listSharesForAdmin } from "@/lib/shareStore";
 import { CopyButton } from "./CopyButton";
@@ -154,8 +155,10 @@ export default async function AdminPage({ searchParams }: Props) {
                       <div className="font-semibold">
                         상품권 전환 신청 {kstDateTime(r.voucher.requestedAt)} · {r.voucher.sentAt ? `발송 완료 ${kstDateTime(r.voucher.sentAt)}` : "발송 필요"}
                       </div>
+                      <div className="mt-1 text-sm font-bold">{voucherSplitShort(r.voucher.type, r.voucher.amount)}</div>
+                      {splitVoucher(r.voucher.amount).gs25 > 0 && <div className="mt-0.5">GS25 권종: {gs25PiecesText(splitVoucher(r.voucher.amount).gs25)}</div>}
                       <div className="mt-0.5">
-                        {r.voucher.type} {won(r.voucher.amount)} → {r.voucher.name} {r.voucher.phone}
+                        합계 {won(r.voucher.amount)} (모인 금액 {won(r.voucher.collected)}) → {r.voucher.name} {r.voucher.phone}
                       </div>
                       {!r.voucher.sentAt && (
                         <form action="/api/admin/voucher" method="post" className="mt-1.5">

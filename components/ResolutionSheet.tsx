@@ -5,6 +5,7 @@ import { ArrowLeft, Clock, Gift, Landmark, MapPin, ShieldCheck, Smartphone, Truc
 import type { FundingVoucherInfo, PendingTopup } from "@/lib/contributionStore";
 import type { DepositPrepareResult, DepositTicket } from "@/lib/deposit";
 import { FEE_PERCENT, voucherAmount } from "@/lib/fee";
+import { GS25_VOUCHER, gs25PiecesText, splitVoucher } from "@/lib/voucherSplit";
 import { won } from "@/lib/format";
 import { VOUCHER_SEND_BUSINESS_DAYS, VOUCHER_TYPES, type VoucherType } from "@/lib/policy";
 import type { Funding, Product, Resolution, ShippingAddress } from "@/lib/types";
@@ -23,7 +24,8 @@ type ActionResult<T> = ({ ok: true } & T) | { ok: false; message: string };
  * - 100% 완성(achieved = COMPLETED_FULL): 배송지 입력 → 서버에 배송 접수 → 운영자가 원래 쇼핑몰 상품을 발주
  * - 기간 종료·미도달(under = PENDING_CHOICE): 모인 금액은 그대로 두고 수령 방식을 고른다
  *     A. 차액 보내고 실물 받기 → 입금 코드 발급·계좌송금 → 운영자 입금 확인 시 COMPLETED_FULL → 배송지 입력
- *     B. 모바일 상품권으로 받기 → 적립 금액에서 수수료를 뺀 원가 상당액으로 전환 신청 (CONVERTED_VOUCHER)
+ *     B. 모바일 상품권으로 받기 → 적립 금액에서 수수료를 뺀 원가 상당액(1,000원 단위 내림)으로 전환 신청 (CONVERTED_VOUCHER)
+ *        1만 원 단위는 고른 상품권, 1천 원 단위 잔액은 GS25 모바일 상품권으로 나눠 보낸다
  */
 export function ResolutionSheet({
   open,
@@ -236,16 +238,18 @@ export function ResolutionSheet({
               <>
                 이미 차액 입금 코드{ticket ? ` (${ticket.depositCode})` : ""}를 받아서 모바일 상품권으로 바꿀 수 없어요. 입금하지 않을 거라면 운영자에게 입금 요청 취소를 부탁해 주세요.
               </>
-            ) : raised > 0 ? (
+            ) : voucherValue > 0 ? (
               <>
-                모인 금액 {won(raised)}에서 수수료({FEE_PERCENT}%)를 뺀 <b className="text-grey-900">{won(voucherValue)}</b>을 모바일 상품권으로 받아요.
+                모인 금액 {won(raised)}에서 수수료({FEE_PERCENT}%)를 빼고 1,000원 단위로 맞춘 <b className="text-grey-900">{won(voucherValue)}</b>을 모바일 상품권으로 받아요.
               </>
+            ) : raised > 0 ? (
+              <>모인 금액이 너무 적어 모바일 상품권으로 받을 수 없어요. (1,000원 단위로 보내드려요)</>
             ) : (
               <>아직 모인 금액이 없어 모바일 상품권으로 받을 수 없어요.</>
             )
           }
           action={
-            <Button variant="secondary" disabled={raised <= 0 || topupStarted} onClick={() => setStep("voucher")}>
+            <Button variant="secondary" disabled={voucherValue <= 0 || topupStarted} onClick={() => setStep("voucher")}>
               모바일 상품권으로 받기
             </Button>
           }
@@ -264,7 +268,7 @@ export function ResolutionSheet({
         title="모바일 상품권으로 받기"
         description={
           <>
-            전환 금액 <b className="text-grey-900">{won(voucherValue)}</b> (모인 금액 {won(raised)} − 수수료 {FEE_PERCENT}%)
+            전환 금액 <b className="text-grey-900">{won(voucherValue)}</b> (모인 금액 {won(raised)} − 수수료 {FEE_PERCENT}%, 1,000원 단위 내림)
           </>
         }
         footer={
@@ -291,6 +295,7 @@ export function ResolutionSheet({
             </button>
           ))}
         </div>
+        <VoucherBreakdown voucherType={voucherType} amount={voucherValue} />
         <p className="mt-5 text-[14px] font-semibold text-grey-600">받는 분</p>
         <div className="mt-2 grid grid-cols-2 gap-2">
           <AddressInput value={contact.name} maxLength={20} onChange={(v) => setContact({ ...contact, name: v })} placeholder="이름" />
@@ -298,6 +303,7 @@ export function ResolutionSheet({
         </div>
         <ul className="mt-4 space-y-1.5 rounded-2xl bg-grey-50 p-4 text-[13px] leading-relaxed text-grey-600">
           <li>• 신청 후 영업일 기준 {VOUCHER_SEND_BUSINESS_DAYS}일 이내 입력한 번호로 모바일 상품권을 보내드려요.</li>
+          <li>• 1만 원 단위는 선택한 상품권으로, 1천 원 단위 잔액은 GS25 모바일 상품권으로 함께 보내드려요. (1,000원 미만 단위는 절사돼요.)</li>
           <li>• 신청하면 차액 송금(실물 받기)으로 바꿀 수 없어요. 차액 입금 코드를 받은 뒤에는 상품권으로 바꿀 수 없어요.</li>
           <li>• 상품권은 현금으로 돌려드리지 않아요.</li>
         </ul>
@@ -409,5 +415,36 @@ function AddressInput({
       placeholder={placeholder}
       className={`${ADDRESS_INPUT_CLASS} ${className}`}
     />
+  );
+}
+
+/** 지급 내역: 고른 상품권(1만 원 단위) + GS25 모바일 상품권(1천 원 단위 잔액) */
+function VoucherBreakdown({ voucherType, amount }: { voucherType: string; amount: number }) {
+  const s = splitVoucher(amount);
+  return (
+    <div className="mt-3 rounded-2xl border border-line bg-white p-4 text-[14px]">
+      <p className="text-[13px] font-semibold text-grey-600">이렇게 보내드려요</p>
+      <ul className="mt-2 space-y-1.5">
+        {s.main > 0 && (
+          <li className="flex items-center justify-between gap-2">
+            <span className="text-grey-800">{voucherType}</span>
+            <b className="text-ink">{won(s.main)}</b>
+          </li>
+        )}
+        {s.gs25 > 0 && (
+          <li className="flex items-center justify-between gap-2">
+            <span className="text-grey-800">
+              {GS25_VOUCHER}
+              <span className="block text-[12px] text-grey-500">{gs25PiecesText(s.gs25)}</span>
+            </span>
+            <b className="text-ink">{won(s.gs25)}</b>
+          </li>
+        )}
+      </ul>
+      <p className="mt-2 flex items-center justify-between border-t border-dashed border-grey-200 pt-2 text-[13px]">
+        <span className="text-grey-600">합계</span>
+        <b className="text-ink">{won(amount)}</b>
+      </p>
+    </div>
   );
 }

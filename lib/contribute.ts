@@ -47,6 +47,7 @@ export async function requestDelivery(shareId: string, key: string, shipping: Sh
 
 const VOUCHER_ERRORS: Record<string, string> = {
   forbidden: "받는 사람 확인이 필요해요. [내가 만든 선물인가요? 수령 신청하기]로 다시 확인해 주세요",
+  voucher_too_small: "모인 금액이 너무 적어 모바일 상품권으로 받을 수 없어요 (1,000원 단위로 보내드려요)",
   topup_in_progress: "이미 차액 입금 코드를 받아서 모바일 상품권으로 바꿀 수 없어요. 입금하지 않을 거라면 운영자에게 입금 요청 취소를 부탁해 주세요",
   voucher_unavailable: "기간이 끝난 미완성 선물만 모바일 상품권으로 받을 수 있어요. 화면을 새로고침해 주세요",
   bad_contact: "받는 분 이름과 휴대폰 번호를 다시 확인해 주세요",
