@@ -2,19 +2,20 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { CURATED_ITEMS, CURATED_PRODUCTS, curatedPieces, curatedPriceRange, curatedProduct } from "@/data/curatedItems";
+import { CURATED_ITEMS, CURATED_PRODUCTS, curatedPieceUnit, curatedPieces, curatedPriceRange, curatedProduct } from "@/data/curatedItems";
 import { PRODUCTS } from "@/lib/mock";
 
-/** 5만 원 단가로도 50조각을 넘지만 조각 선택을 살리려고 허용한 옵션 (2026-12-04 사용자 결정: 아이패드 프로 13형 53조각) */
-const OVER_50 = new Set(["c21-13-256-spaceblack", "c21-13-256-silver"]);
-
 describe("큐레이션 옵션 상품", () => {
-  it("모든 옵션이 50조각 이내 (허용 목록 제외)", () => {
-    for (const item of CURATED_ITEMS)
-      for (const o of item.options ?? []) {
-        const p = curatedProduct(item, o.id);
-        if (!OVER_50.has(p.id)) assert.ok(curatedPieces(o.price, p.pieceUnit!).total <= 50, p.id);
-      }
+  it("조각 단가는 규칙대로: 최고가도 50조각 안에 드는 가장 작은 단가 (5만 원 상한)", () => {
+    for (const item of CURATED_ITEMS) {
+      const max = Math.max(item.price, ...(item.options ?? []).map((o) => o.price));
+      assert.equal(item.pieceUnit, curatedPieceUnit(max), item.id);
+    }
+    assert.equal(curatedPieceUnit(229_000), 10_000);
+    assert.equal(curatedPieceUnit(849_000), 20_000);
+    assert.equal(curatedPieceUnit(1_319_000), 30_000);
+    // 아이패드 프로 13형: 5만 원으로도 53조각이지만 5만 원 상한 (2026-12-04 사용자 결정)
+    assert.equal(curatedPieceUnit(2_499_000), 50_000);
   });
 
   it("조각 단가는 1회 최대 금액(5만 원)을 넘지 않는다 (조각으로 고를 수 있게)", () => {
@@ -38,10 +39,10 @@ describe("큐레이션 옵션 상품", () => {
     assert.ok(PRODUCTS.some((x) => x.id === p.id));
   });
 
-  it("id가 겹치지 않고 사진 파일이 있다", () => {
+  it("id가 겹치지 않고, 연결한 사진 파일이 있다", () => {
     const ids = PRODUCTS.map((p) => p.id);
     assert.equal(new Set(ids).size, ids.length);
-    for (const p of CURATED_PRODUCTS) assert.ok(p.imageUrl && existsSync(path.join("public", p.imageUrl)), p.id);
+    for (const p of CURATED_PRODUCTS) if (p.imageUrl) assert.ok(existsSync(path.join("public", p.imageUrl)), p.id);
   });
 
   it("카드는 가격 오름차순", () => {

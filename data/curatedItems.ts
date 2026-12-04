@@ -10,9 +10,8 @@ import type { Product } from "@/lib/types";
  * - price: 선물 가격(원가). 옵션이 있으면 옵션별 price가 우선한다.
  *   선물 총액은 여기에 플랫폼 수수료 5%를 더해 100원 단위로 올린 금액 (lib/fee.ts goalWithFee)
  * - pieceUnit: 1조각 단가. 조각 수 = 선물 총액 ÷ 단가 (올림). 옵션 중 가장 비싼 것도 50조각을 넘지 않는
- *   가장 작은 단가를 lib/pieces.ts 단가 후보(1만·2만·3만·5만 원)에서 고른다 (tests/curatedItems.test.ts가 확인).
- *   1회 최대 선물 금액(5만 원)을 넘는 단가는 조각 선택이 막히므로 쓰지 않는다. 5만 원으로도 50조각을 넘는 고가 옵션은
- *   tests의 OVER_50 목록에 사유와 함께 올린다 (아이패드 프로 13형 53조각). 옵션마다 단가가 달라야 하면 option.pieceUnit
+ *   가장 작은 단가를 CURATED_PIECE_UNITS(1만·2만·3만·5만 원)에서 고른다 = curatedPieceUnit(최고가) (tests/curatedItems.test.ts가 확인).
+ *   1회 최대 선물 금액(5만 원)을 넘는 단가는 조각 선택이 막히므로 쓰지 않는다. 5만 원으로도 50조각을 넘으면 5만 원 (아이패드 프로 13형 53조각)
  * - url / purchaseUrl: 운영자가 실물을 발주할 때 여는 구매처 (관리자 화면 '상품 구매하러 가기')
  * - imageUrl: 공식몰 대표 사진을 public/images/curated/에 흰 배경으로 저장해 연결한다 (외부 CDN 핫링크 금지).
  *   사진이 없으면 이모지 썸네일(bg 배경)로 보인다
@@ -40,7 +39,7 @@ export type CuratedOption = {
 export type CuratedItem = Omit<Product, "options" | "curated" | "category" | "mall"> & {
   mall: string;
   category: Exclude<CuratedCategory, "전체">;
-  pieceUnit: 10_000 | 20_000 | 30_000 | 50_000;
+  pieceUnit: CuratedPieceUnit;
   options?: CuratedOption[];
   /** 카드 왼쪽 위 스티커 (BEST · HOT · PICK) */
   tag?: string;
@@ -178,6 +177,7 @@ const ITEMS: CuratedItem[] = [
       { id: "256-starlight", label: "256GB · 스타라이트", price: 1_319_000, imageUrl: "/images/curated/c24-starlight.jpg" },
     ],
   },
+  // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
 /** 메인 카드 순서: 카드 가격(가장 낮은 옵션) 오름차순 */
@@ -215,6 +215,20 @@ export function curatedProduct(item: CuratedItem, optionId?: string): Product {
 }
 
 /** 선물 총액(수수료 5% 포함)과 조각 수 */
+/** 큐레이션 조각 단가 후보. 1회 최대 선물 금액(lib/policy MAX_GIFT_AMOUNT 5만 원)을 넘으면 조각 선택이 막혀 5만 원이 상한 */
+export const CURATED_PIECE_UNITS = [10_000, 20_000, 30_000, 50_000] as const;
+export type CuratedPieceUnit = (typeof CURATED_PIECE_UNITS)[number];
+const MAX_CURATED_PIECES = 50;
+
+/**
+ * 상품의 조각 단가: 가장 비싼 옵션의 선물 총액(수수료 5% 포함)도 50조각 안에 드는 가장 작은 단가.
+ * 5만 원으로도 50조각을 넘으면 5만 원 (예: 아이패드 프로 13형 53조각, 2026-12-04 사용자 결정)
+ */
+export function curatedPieceUnit(maxPrice: number): CuratedPieceUnit {
+  const goal = goalWithFee(maxPrice);
+  return CURATED_PIECE_UNITS.find((u) => Math.ceil(goal / u) <= MAX_CURATED_PIECES) ?? CURATED_PIECE_UNITS[CURATED_PIECE_UNITS.length - 1];
+}
+
 export function curatedPieces(price: number, unit: number) {
   const goal = goalWithFee(price);
   return { goal, unit, total: pieceInfo(goal, 0, unit).total };

@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --test \"tests/**/*.test.ts\""
+    "test": "tsx --test \"tests/**/*.test.ts\"",
+    "curation:bot": "tsx scripts/telegram-curation-bot.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.400.0",

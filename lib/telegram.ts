@@ -1,3 +1,4 @@
+import { curationAlertText, curationCallbackData } from "./curationRequest";
 import { won } from "./format";
 import { PRODUCTION_ORIGIN } from "./site";
 import type { ShippingAddress } from "./types";
@@ -12,7 +13,10 @@ const TIMEOUT_MS = 4_000;
 /** 텔레그램 메시지 최대 길이 4096자 */
 const MAX_LENGTH = 4_000;
 
-export async function sendTelegramAlert(text: string): Promise<boolean> {
+/** 메시지 아래 인라인 버튼 (Bot API reply_markup.inline_keyboard) */
+export type InlineKeyboard = { text: string; callback_data: string }[][];
+
+export async function sendTelegramAlert(text: string, opts: { inlineKeyboard?: InlineKeyboard } = {}): Promise<boolean> {
   try {
     const token = process.env.TELEGRAM_BOT_TOKEN;
     const chatId = process.env.TELEGRAM_CHAT_ID;
@@ -23,7 +27,12 @@ export async function sendTelegramAlert(text: string): Promise<boolean> {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text: text.slice(0, MAX_LENGTH), disable_web_page_preview: true }),
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: text.slice(0, MAX_LENGTH),
+        disable_web_page_preview: true,
+        ...(opts.inlineKeyboard ? { reply_markup: { inline_keyboard: opts.inlineKeyboard } } : {}),
+      }),
       cache: "no-store",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -140,7 +149,18 @@ export function giftReportedMessage(a: { shareId: string; reason: string; detail
   ].join("\n");
 }
 
-/** 메인 하단 [큐레이션 요청하기]: 유저가 올려 달라고 남긴 상품 링크 */
-export function curationRequestMessage(a: { url: string; contact: string }) {
-  return ["🙋 새 큐레이션 상품 요청", `요청 상품 URL: ${a.url}`, `알림 받을 연락처: ${a.contact || "입력 안 함"}`].join("\n");
+/**
+ * 메인 하단 [큐레이션 요청하기]: 유저가 올려 달라고 남긴 상품 링크 + [✅ 승인 및 등록] · [❌ 반려] 버튼.
+ * 버튼은 운영자 PC의 리스너(npm run curation:bot)가 받아 처리한다
+ */
+export function curationRequestAlert(a: { id: string; url: string; contact: string }): { text: string; inlineKeyboard: InlineKeyboard } {
+  return {
+    text: curationAlertText(a),
+    inlineKeyboard: [
+      [
+        { text: "✅ 승인 및 등록", callback_data: curationCallbackData("approve", a.id) },
+        { text: "❌ 반려", callback_data: curationCallbackData("reject", a.id) },
+      ],
+    ],
+  };
 }

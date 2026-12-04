@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/curation-request/route";
-import { parseCurationRequest } from "@/lib/curationRequest";
-import { curationRequestMessage } from "@/lib/telegram";
+import { curationAlertText, parseCurationAlert, parseCurationCallback, parseCurationRequest } from "@/lib/curationRequest";
 
 describe("parseCurationRequest", () => {
   it("상품 주소와 알림 받을 곳", () => {
@@ -30,7 +29,7 @@ describe("parseCurationRequest", () => {
 describe("POST /api/curation-request", () => {
   const realFetch = globalThis.fetch;
   const env = { ...process.env };
-  let sent: { chat_id: string; text: string }[] = [];
+  let sent: { chat_id: string; text: string; reply_markup?: { inline_keyboard: { text: string; callback_data: string }[][] } }[] = [];
   let ip = 0;
 
   beforeEach(() => {
@@ -57,8 +56,17 @@ describe("POST /api/curation-request", () => {
     assert.deepEqual(await res.json(), { ok: true });
     assert.equal(sent.length, 1);
     assert.equal(sent[0].chat_id, "c");
-    assert.equal(sent[0].text, curationRequestMessage({ url: "https://www.apple.com/kr/shop/buy-mac/macbook-air", contact: "@mogiving" }));
-    assert.match(sent[0].text, /^🙋 새 큐레이션 상품 요청\n요청 상품 URL: https:\/\/www\.apple\.com\/kr\/shop\/buy-mac\/macbook-air\n알림 받을 연락처: @mogiving$/);
+    assert.match(sent[0].text, /^🙋 새 큐레이션 상품 요청\n요청 상품 URL: https:\/\/www\.apple\.com\/kr\/shop\/buy-mac\/macbook-air\n알림 받을 연락처: @mogiving\n요청 ID: [a-z0-9]{10}$/);
+    // 승인·반려 버튼의 요청 ID = 본문의 요청 ID → 리스너가 본문에서 URL을 다시 읽는다
+    const request = parseCurationAlert(sent[0].text);
+    assert.equal(request?.url, "https://www.apple.com/kr/shop/buy-mac/macbook-air");
+    const buttons = sent[0].reply_markup?.inline_keyboard[0] ?? [];
+    assert.deepEqual(buttons.map((b) => b.text), ["✅ 승인 및 등록", "❌ 반려"]);
+    assert.deepEqual(buttons.map((b) => parseCurationCallback(b.callback_data)), [
+      { action: "approve", id: request?.id },
+      { action: "reject", id: request?.id },
+    ]);
+    assert.ok(buttons.every((b) => Buffer.byteLength(b.callback_data) <= 64));
   });
 
   it("잘못된 링크는 보내지 않는다", async () => {
@@ -78,5 +86,27 @@ describe("POST /api/curation-request", () => {
     const codes = [];
     for (let i = 0; i < 6; i++) codes.push((await post({ url: "https://a.com/p" }, true)).status);
     assert.deepEqual(codes, [200, 200, 200, 200, 200, 429]);
+  });
+});
+
+describe("텔레그램 알림 본문 ↔ 버튼", () => {
+  const text = curationAlertText({ id: "abc123xyz0", url: "https://a.com/p/1", contact: "" });
+
+  it("본문에서 요청 ID·URL을 다시 읽는다", () => {
+    assert.match(text, /알림 받을 연락처: 입력 안 함/);
+    assert.deepEqual(parseCurationAlert(text), { id: "abc123xyz0", url: "https://a.com/p/1" });
+  });
+
+  it("우리 형식이 아니거나 값이 이상하면 null", () => {
+    assert.equal(parseCurationAlert("아무 메시지"), null);
+    assert.equal(parseCurationAlert(text.replace("abc123xyz0", "ABC")), null);
+    assert.equal(parseCurationAlert(text.replace("https://a.com/p/1", "그냥 글")), null);
+    assert.equal(parseCurationAlert(undefined), null);
+  });
+
+  it("callback_data 형식", () => {
+    assert.deepEqual(parseCurationCallback("approve_curation:abc123xyz0"), { action: "approve", id: "abc123xyz0" });
+    assert.deepEqual(parseCurationCallback("reject_curation:abc123xyz0"), { action: "reject", id: "abc123xyz0" });
+    for (const bad of ["approve_curation:", "delete_curation:abc123xyz0", "approve_curation:abc123xyz0;rm", 1]) assert.equal(parseCurationCallback(bad), null);
   });
 });
