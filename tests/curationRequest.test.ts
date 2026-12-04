@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/curation-request/route";
 import { curationAlertText, parseCurationAlert, parseCurationCallback, parseCurationRequest } from "@/lib/curationRequest";
+import { sendTelegramAlert } from "@/lib/telegram";
+import { unescapeSurrogates } from "@/lib/unicodeText";
 
 describe("parseCurationRequest", () => {
   it("상품 주소와 알림 받을 곳", () => {
@@ -69,6 +71,11 @@ describe("POST /api/curation-request", () => {
     assert.ok(buttons.every((b) => Buffer.byteLength(b.callback_data) <= 64));
   });
 
+  it("발송 본문의 깨진 이모지 이스케이프는 실제 문자로 바꿔 보낸다", async () => {
+    assert.ok(await sendTelegramAlert("\\uD83C\\uDF89 선물 완성"));
+    assert.equal(sent[0].text, "🎉 선물 완성");
+  });
+
   it("잘못된 링크는 보내지 않는다", async () => {
     const res = await post({ url: "그냥 글" });
     assert.equal(res.status, 400);
@@ -97,11 +104,49 @@ describe("텔레그램 알림 본문 ↔ 버튼", () => {
     assert.deepEqual(parseCurationAlert(text), { id: "abc123xyz0", url: "https://a.com/p/1" });
   });
 
-  it("우리 형식이 아니거나 값이 이상하면 null", () => {
-    assert.equal(parseCurationAlert("아무 메시지"), null);
-    assert.equal(parseCurationAlert(text.replace("abc123xyz0", "ABC")), null);
+  it("첫 줄은 실제 이모지 🙋", () => {
+    assert.equal(text.split("\n")[0], "\u{1F64B} 새 큐레이션 상품 요청");
+    assert.ok(!text.includes("\\u"));
+  });
+
+  it("우리 형식이 아니거나 URL이 없으면 null", () => {
+    assert.equal(parseCurationAlert("아무 메시지 https://a.com/p"), null);
     assert.equal(parseCurationAlert(text.replace("https://a.com/p/1", "그냥 글")), null);
     assert.equal(parseCurationAlert(undefined), null);
+  });
+
+  it("요청 ID가 깨지거나 없으면 id는 null, URL은 그대로", () => {
+    assert.deepEqual(parseCurationAlert(text.replace("abc123xyz0", "ABC")), { id: null, url: "https://a.com/p/1" });
+    assert.deepEqual(parseCurationAlert(text.split("\n").slice(0, 3).join("\n")), { id: null, url: "https://a.com/p/1" });
+  });
+});
+
+describe("callback_query 메시지 파싱 (2026-12-05 '요청 정보를 읽지 못했어요' 회귀)", () => {
+  // 운영에서 실제로 텔레그램에 저장된 본문: 이모지가 이스케이프 글자 그대로 나갔다
+  const brokenFromProd =
+    "\\uD83D\\uDE4B 새 큐레이션 상품 요청\n요청 상품 URL: https://www.apple.com/kr/shop/buy-airpods/airpods-pro-3\n알림 받을 연락처: 입력 안 함\n요청 ID: nmccxe7xf2";
+
+  it("깨진 이모지 본문도 읽는다", () => {
+    assert.ok(brokenFromProd.startsWith("\\uD83D"));
+    assert.deepEqual(parseCurationAlert(brokenFromProd), { id: "nmccxe7xf2", url: "https://www.apple.com/kr/shop/buy-airpods/airpods-pro-3" });
+  });
+
+  it("URL 줄 형식이 달라도 URL 엔티티에서 꺼낸다", () => {
+    const t = "🙋 새 큐레이션 상품 요청\n상품: https://www.musinsa.com/products/123 (요청)\n요청 ID: abc123xyz0";
+    const offset = t.indexOf("https://");
+    assert.deepEqual(parseCurationAlert(t, [{ type: "url", offset, length: "https://www.musinsa.com/products/123".length }]), { id: "abc123xyz0", url: "https://www.musinsa.com/products/123" });
+    assert.deepEqual(parseCurationAlert("🙋 새 큐레이션 상품 요청\n상품 보기", [{ type: "text_link", offset: 14, length: 5, url: "https://a.com/x" }]), { id: null, url: "https://a.com/x" });
+  });
+
+  it("엔티티도 없으면 본문의 첫 https:// 주소", () => {
+    assert.deepEqual(parseCurationAlert("🙋 새 큐레이션 상품 요청\n링크 https://a.com/y 입니다"), { id: null, url: "https://a.com/y" });
+  });
+});
+
+describe("unescapeSurrogates", () => {
+  it("글자 그대로 남은 서로게이트 이스케이프만 실제 문자로", () => {
+    assert.equal(unescapeSurrogates("\\uD83C\\uDF89 완성 \\uD83D\\uDE4B"), "🎉 완성 🙋");
+    assert.equal(unescapeSurrogates("일반 \\u0041 글자 🙋"), "일반 \\u0041 글자 🙋");
   });
 
   it("callback_data 형식", () => {

@@ -1,4 +1,5 @@
 import { parseLinkInput } from "./crawl";
+import { unescapeSurrogates } from "./unicodeText";
 
 /** 큐레이션 요청 입력 한도 */
 export const CURATION_URL_MAX = 1_000;
@@ -32,7 +33,9 @@ export const newCurationRequestId = () => {
   return Array.from(bytes, (b) => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
 };
 
-export const CURATION_ALERT_TITLE = "🙋 새 큐레이션 상품 요청";
+/** 🙋 (U+1F64B). 빌드 도구가 문자열 속 이모지를 깨뜨리지 않도록 코드 포인트로 만든다 */
+export const CURATION_ALERT_TITLE = `${String.fromCodePoint(0x1f64b)} 새 큐레이션 상품 요청`;
+const TITLE_TEXT = "새 큐레이션 상품 요청";
 const URL_LABEL = "요청 상품 URL: ";
 const CONTACT_LABEL = "알림 받을 연락처: ";
 const ID_LABEL = "요청 ID: ";
@@ -51,17 +54,43 @@ export function parseCurationCallback(data: unknown): { action: CurationAction; 
   return m ? { action: m[1] as CurationAction, id: m[2] } : null;
 }
 
+/** 텔레그램 메시지 엔티티 (URL 자동 링크·텍스트 링크). offset·length는 UTF-16 기준이라 JS 문자열과 같다 */
+export type TelegramEntity = { type?: string; offset?: number; length?: number; url?: string };
+
+const validUrl = (raw: string) => {
+  const parsed = parseCurationRequest({ url: raw });
+  return parsed.ok ? parsed.value.url : null;
+};
+
 /**
- * 버튼이 달린 알림 본문 → 요청 ID·URL. 우리 봇이 보낸 형식이 아니거나 URL이 올바르지 않으면 null.
- * 리스너는 버튼의 ID와 본문의 ID가 같을 때만 처리한다 (다른 메시지의 버튼·조작된 값 차단)
+ * 버튼이 달린 알림 본문 → 요청 ID·URL. URL을 찾지 못하면 null.
+ * - 첫 줄이 "\uD83D\uDE4B …"처럼 깨져 보내진 예전 알림도 읽는다 (이스케이프를 되돌린 뒤, 제목 글자만 확인)
+ * - URL은 "요청 상품 URL:" 줄 → 메시지 URL 엔티티 → 본문의 첫 https:// 순서로 찾는다
+ * - 요청 ID 줄이 없거나 형식이 다르면 id는 null (리스너는 버튼의 ID와 맞지 않아도 URL로 처리한다)
  */
-export function parseCurationAlert(text: unknown): { id: string; url: string } | null {
+export function parseCurationAlert(text: unknown, entities?: unknown): { id: string | null; url: string } | null {
   if (typeof text !== "string") return null;
-  const lines = text.split("\n").map((l) => l.trim());
-  if (lines[0] !== CURATION_ALERT_TITLE) return null;
+  const raw = text;
+  const t = unescapeSurrogates(text);
+  const lines = t.split("\n").map((l) => l.trim());
+  if (!lines[0]?.endsWith(TITLE_TEXT)) return null;
   const pick = (label: string) => lines.find((l) => l.startsWith(label))?.slice(label.length).trim() ?? "";
-  const id = pick(ID_LABEL);
-  if (!CURATION_REQUEST_ID_RE.test(id)) return null;
-  const parsed = parseCurationRequest({ url: pick(URL_LABEL) });
-  return parsed.ok ? { id, url: parsed.value.url } : null;
+
+  const idLine = pick(ID_LABEL);
+  const id = CURATION_REQUEST_ID_RE.test(idLine) ? idLine : null;
+
+  let url = validUrl(pick(URL_LABEL));
+  if (!url && Array.isArray(entities)) {
+    for (const e of entities as TelegramEntity[]) {
+      // 엔티티 위치는 텔레그램이 받은 원래 글자 기준
+      const candidate = e?.type === "text_link" ? e.url ?? "" : e?.type === "url" && typeof e.offset === "number" && typeof e.length === "number" ? raw.slice(e.offset, e.offset + e.length) : "";
+      url = candidate ? validUrl(candidate) : null;
+      if (url) break;
+    }
+  }
+  if (!url) {
+    const m = /https?:\/\/[^\s]+/i.exec(t);
+    url = m ? validUrl(m[0]) : null;
+  }
+  return url ? { id, url } : null;
 }

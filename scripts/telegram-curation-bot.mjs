@@ -317,11 +317,15 @@ async function handleCallback(cb) {
     await tg("answerCallbackQuery", { callback_query_id: cb.id, text: "권한이 없어요" }).catch(() => {});
     return;
   }
-  const request = parseCurationAlert(cb.message?.text);
-  if (!action || !request || request.id !== action.id) {
+  // 본문에서 요청 ID·URL을 읽는다. ID가 버튼과 다르거나 없어도(예전에 깨진 형식으로 보내진 알림) URL만 찾으면 처리한다
+  const parsed = parseCurationAlert(cb.message?.text, cb.message?.entities);
+  if (!action || !parsed) {
+    log("요청 정보를 읽지 못함", JSON.stringify({ data: cb.data, text: cb.message?.text?.slice(0, 300) }));
     await tg("answerCallbackQuery", { callback_query_id: cb.id, text: "요청 정보를 읽지 못했어요" }).catch(() => {});
     return;
   }
+  if (parsed.id !== action.id) log("본문 요청 ID가 버튼과 달라 URL로 처리", JSON.stringify({ button: action.id, text: parsed.id }));
+  const request = { id: action.id, url: parsed.url };
   await tg("answerCallbackQuery", { callback_query_id: cb.id, text: action.action === "approve" ? "등록을 시작할게요" : "반려했어요" }).catch(() => {});
   log(action.action === "approve" ? "승인" : "반려", request.id, request.url);
   if (action.action === "approve") await approve(cb, request);

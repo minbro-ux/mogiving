@@ -1,5 +1,6 @@
 import { curationAlertText, curationCallbackData } from "./curationRequest";
 import { won } from "./format";
+import { unescapeSurrogates } from "./unicodeText";
 import { PRODUCTION_ORIGIN } from "./site";
 import type { ShippingAddress } from "./types";
 
@@ -29,7 +30,8 @@ export async function sendTelegramAlert(text: string, opts: { inlineKeyboard?: I
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         chat_id: chatId,
-        text: text.slice(0, MAX_LENGTH),
+        // 운영 빌드에서 이모지가 "\uD83D\uDE4B" 글자로 깨져 나가지 않게 실제 문자로 되돌린다
+        text: unescapeSurrogates(text).slice(0, MAX_LENGTH),
         disable_web_page_preview: true,
         ...(opts.inlineKeyboard ? { reply_markup: { inline_keyboard: opts.inlineKeyboard } } : {}),
       }),
