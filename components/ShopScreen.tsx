@@ -2,18 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, Link2, PencilLine } from "lucide-react";
-import { CURATED_CATEGORIES, CURATED_ITEMS, CURATED_TAGS, type CuratedCategory } from "@/data/curatedItems";
+import { CURATED_CATEGORIES, CURATED_ITEMS, CURATED_TAGS, type CuratedCategory, type CuratedItem, curatedPieces, curatedPriceRange, curatedProduct } from "@/data/curatedItems";
 import { createFunding } from "@/lib/mock";
-import { firstAvailableOption } from "@/lib/options";
 import { type ParsedLink, linkKey, parseLinkInput } from "@/lib/crawl";
-import { goalWithFee } from "@/lib/fee";
 import { won } from "@/lib/format";
-import { pieceInfo } from "@/lib/pieces";
 import { FUNDING_PERIOD_DAYS } from "@/lib/policy";
 import { type FundingPurpose, purposePreset } from "@/lib/purpose";
-import type { Funding, Product } from "@/lib/types";
+import type { Funding } from "@/lib/types";
 import { AgeConsent } from "./AgeConsent";
-import { FeeSummary, FormField, OptionField, inputClass, optionReady } from "./FundingForm";
+import { FeeSummary, FormField, inputClass } from "./FundingForm";
 import { LinkImportSheet } from "./LinkImportSheet";
 import { BottomSheet, Button, Eyebrow, ProductThumb } from "./ui";
 import { WishRequestSheet } from "./WishRequestSheet";
@@ -24,7 +21,7 @@ import { WishRequestSheet } from "./WishRequestSheet";
  */
 export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Funding) => void; onBack?: () => void; onToast: (msg: string) => void }) {
   const [category, setCategory] = useState<CuratedCategory>("전체");
-  const [picked, setPicked] = useState<Product | null>(null);
+  const [picked, setPicked] = useState<CuratedItem | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [importUrl, setImportUrl] = useState<ParsedLink | null>(null);
   const [wishOpen, setWishOpen] = useState(false);
@@ -88,7 +85,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
         </div>
         <div className="grid grid-cols-2 gap-x-3 gap-y-3">
           {list.map((p) => (
-            <ProductCard key={p.id} product={p} onClick={() => setPicked(p)} />
+            <ProductCard key={p.id} item={p} onClick={() => setPicked(p)} />
           ))}
         </div>
       </section>
@@ -116,7 +113,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
       <QuickCreateSheet
         // 상품을 바꿔 열면 이전 상품에서 고른 옵션 등이 남지 않게 새로 만든다
         key={picked?.id ?? "none"}
-        product={picked}
+        item={picked}
         onClose={() => setPicked(null)}
         onCreate={(f) => {
           setPicked(null);
@@ -275,28 +272,28 @@ export function NextWishSheet({
 
 /* ------------------------- 큐레이션 카드 & 원클릭 생성 시트 ------------------------- */
 
-/** 카드 뱃지의 총 조각 수 (선물 총액 = 가격 + 수수료 5% 기준) */
-function pieceLabel(p: Product) {
-  const { unit, total } = pieceInfo(goalWithFee(p.price), 0, p.pieceUnit);
-  return { unit, total };
-}
-
-function ProductCard({ product: p, onClick }: { product: Product; onClick: () => void }) {
-  const tag = CURATED_TAGS[p.id];
-  const { total } = pieceLabel(p);
+/** 큐레이션 카드: 상품당 한 장. 옵션 가격이 서로 다르면 가장 낮은 가격에 "~"를 붙인다 */
+function ProductCard({ item, onClick }: { item: CuratedItem; onClick: () => void }) {
+  const tag = CURATED_TAGS[item.id];
+  const { min, varies } = curatedPriceRange(item);
+  const { total } = curatedPieces(min, item.pieceUnit);
   return (
     <button onClick={onClick} className="overflow-hidden rounded-2xl border border-line bg-white text-left transition active:scale-[0.98]">
       <div className="relative">
-        <ProductThumb product={p} size="lg" className="!aspect-square !rounded-none !text-[64px]" imgClassName="p-6" />
+        <ProductThumb product={curatedProduct(item)} size="lg" className="!aspect-square !rounded-none !text-[64px]" imgClassName="p-6" />
         {tag && <span className="absolute left-2.5 top-2.5 -rotate-3 rounded-md bg-point px-1.5 py-[2px] font-display text-[10px] font-black tracking-[0.06em] text-on-point">{tag}</span>}
         <span className="absolute bottom-2.5 left-2.5 rounded-full bg-ink px-2 py-[3px] font-display text-[10px] font-extrabold tracking-[0.04em] text-white">
-          {total} PIECES
+          {total}
+          {varies ? "+" : ""} PIECES
         </span>
       </div>
       <div className="px-3 pb-3.5 pt-2.5">
-        <p className="truncate font-display text-[10px] font-extrabold uppercase tracking-[0.1em] text-grey-500">{p.brand}</p>
-        <p className="mt-1 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-snug text-ink">{p.name}</p>
-        <p className="mt-1.5 font-display text-[17px] font-black tracking-[-0.02em] text-ink">{won(p.price)}</p>
+        <p className="truncate font-display text-[10px] font-extrabold uppercase tracking-[0.1em] text-grey-500">{item.brand}</p>
+        <p className="mt-1 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-snug text-ink">{item.name}</p>
+        <p className="mt-1.5 font-display text-[17px] font-black tracking-[-0.02em] text-ink">
+          {won(min)}
+          {varies && "~"}
+        </p>
       </div>
     </button>
   );
@@ -324,21 +321,25 @@ const OCCASIONS: { id: FundingPurpose; label: string; title: string }[] = [
   { id: "general", label: "✨ 그냥 갖고 싶어", title: "위시리스트" },
 ];
 
-function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product | null; onClose: () => void; onCreate: (f: Funding) => void }) {
+function QuickCreateSheet({ item, onClose, onCreate }: { item: CuratedItem | null; onClose: () => void; onCreate: (f: Funding) => void }) {
   const [ownerName, setOwnerName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [occasion, setOccasion] = useState<FundingPurpose>("birthday");
   const [date, setDate] = useState(() => ymd(Date.now() + 7 * DAY));
-  // 품절이 아닌 첫 번째 옵션을 미리 골라 둔다 (상품이 바뀌면 key로 시트를 새로 만든다)
-  const [option, setOption] = useState(() => firstAvailableOption(p?.options));
+  // 첫 번째 옵션을 미리 골라 둔다 (상품이 바뀌면 key로 시트를 새로 만든다)
+  const [optionId, setOptionId] = useState(() => item?.options?.[0]?.id);
   // 날짜 범위는 화면이 뜬 뒤 기기 시계로 정한다 (서버 렌더와 어긋나지 않게)
   const [range, setRange] = useState<{ min: string; max: string } | null>(null);
   useEffect(() => setRange({ min: ymd(Date.now() + DAY), max: ymd(Date.now() + MAX_DAYS * DAY) }), []);
 
-  if (!p) return null;
+  if (!item) return null;
+  // 고른 옵션의 가격·사진·이름이 반영된 상품. 옵션을 바꾸면 가격·선물 총액·조각 수·상품명이 바로 바뀐다
+  const p = curatedProduct(item, optionId);
+  const pieces = curatedPieces(p.price, item.pieceUnit);
+  const priceVaries = curatedPriceRange(item).varies;
   const name = ownerName.trim();
   const validDate = !!range && date >= range.min && date <= range.max;
-  const ready = !!name && validDate && optionReady(option, p.options) && agreed;
+  const ready = !!name && validDate && agreed;
   const o = OCCASIONS.find((x) => x.id === occasion) ?? OCCASIONS[0];
 
   const create = () => {
@@ -350,7 +351,6 @@ function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product 
         title: `${name}의 ${o.title}`,
         message: purposePreset(occasion).message,
         deadline: endOfDay(date),
-        option,
       }),
     );
   };
@@ -371,12 +371,39 @@ function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product 
       </div>
       <p className="mt-4 font-display text-[11px] font-extrabold uppercase tracking-[0.12em] text-grey-500">{p.brand}</p>
       <p className="mt-1 text-[20px] font-extrabold leading-snug tracking-[-0.02em] text-ink">{p.name}</p>
-      <div className="mt-3 flex items-center justify-between rounded-2xl bg-ink px-4 py-3 text-white">
+      <div className="mt-3 flex items-center justify-between rounded-2xl bg-ink px-4 py-3 text-white" aria-live="polite">
         <div>
           <p className="font-display text-[10px] font-extrabold tracking-[0.12em] text-white/60">PRICE</p>
           <p className="font-display text-[20px] font-black">{won(p.price)}</p>
         </div>
+        <div className="text-right">
+          <p className="font-display text-[10px] font-extrabold tracking-[0.12em] text-white/60">PIECES</p>
+          <p className="font-display text-[20px] font-black">{pieces.total}조각</p>
+        </div>
       </div>
+
+      {!!item.options?.length && (
+        <FormField label="옵션 선택" hint={<span className="text-[12px] text-ink">필수</span>}>
+          <div className="flex flex-wrap gap-2">
+            {item.options.map((o) => {
+              const on = o.id === optionId;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setOptionId(o.id)}
+                  className={`min-h-9 rounded-full px-3.5 py-1.5 text-left text-[14px] font-semibold transition ${on ? "bg-point text-on-point ring-1 ring-inset ring-ink" : "bg-grey-100 text-grey-600"}`}
+                >
+                  {o.label}
+                  {priceVaries && <span className="ml-1.5 text-[12px] font-bold opacity-70">{won(o.price)}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </FormField>
+      )}
+
       <FeeSummary basePrice={p.price} />
 
       <FormField label="받는 사람 이름 (닉네임)" hint={<span className="text-[12px] font-bold text-coral">필수</span>}>
@@ -405,7 +432,6 @@ function QuickCreateSheet({ product: p, onClose, onCreate }: { product: Product 
         {range && !validDate && <p className="mt-1.5 text-[13px] text-coral">내일부터 {MAX_DAYS}일 뒤까지 고를 수 있어요</p>}
       </FormField>
 
-      {!!p.options?.length && <OptionField value={option} onChange={setOption} options={p.options} />}
 
       <p className="mb-2 mt-5 flex items-start gap-1.5 rounded-xl bg-canvas px-3.5 py-3 text-[12px] leading-relaxed text-grey-600">
         <Link2 size={13} className="mt-[2px] shrink-0" />
