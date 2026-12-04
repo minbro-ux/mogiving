@@ -189,7 +189,7 @@ const ITEMS: CuratedItem[] = [
     category: "패션/잡화",
     mall: "apc-korea.com",
     url: "https://www.apc-korea.com/product/productDetail?pcode=P000133355&dispCtgrNo=44398",
-    imageUrl: "/images/curated/c25.jpg",
+    imageUrl: "/images/curated/c25-20261204161738.jpg",
   },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
