@@ -10,7 +10,7 @@
  *   /add URL → 그 주소로 자동 추출을 시도 (승인 버튼과 같음)
  *   사진 → 6초 안에 연달아 온 사진(앨범 포함)을 한 묶음으로:
  *     첫 장(가격·상품명 캡처)은 Claude Code CLI(claude -p) 비전으로 브랜드·상품명·최종 판매가만 읽고,
- *     마지막 장(깔끔한 제품 사진)을 자르지 않고 원본 그대로 대표 사진으로 저장. 1장이면 그 사진을 원본 그대로.
+ *     마지막 장(깔끔한 제품 사진)을 자르지 않고 흰 배경 800x800 정사각형 가운데에 맞춰 대표 사진으로 저장. 1장이면 그 사진을.
  *     구매처 주소는 사진 캡션의 https://… 또는, 없으면 마지막으로 자동 추출에 실패한 주소(lastFailedUrl, .data/에 저장)
  *   사진 + 캡션 "/photo c25" → 새 카드 없이 c25의 대표 사진만 교체
  *   /edit c25 카테고리 패션/잡화 (이름 · 가격 · 카테고리 · 브랜드 · 링크) → 그 항목만 수정
@@ -215,7 +215,7 @@ async function syncWorktree() {
  */
 async function saveImage(source, id) {
   if (!source) return undefined;
-  if (typeof source === "object") return source.raw ? copyOriginalImage(source.file, `${id}`) : processImage(source.file, id, source.box, "image/jpeg", false);
+  if (typeof source === "object") return source.raw ? squareOriginalImage(source.file, `${id}`) : processImage(source.file, id, source.box, "image/jpeg", false);
   try {
     const u = new URL(source);
     if (!isPublicHttpUrl(u)) return undefined;
@@ -233,7 +233,26 @@ async function saveImage(source, id) {
   }
 }
 
-/** 직접 올린 제품 사진: 자르거나 바꾸지 않고 원본 파일 그대로 (확장자 유지) */
+/**
+ * 직접 올린 제품 사진: 상품 영역을 따로 잘라내지 않고, 둘레의 밝은 배경만 걷어 흰 배경 800x800 정사각형 가운데에 맞춘다.
+ * 세로·가로 사진을 그대로 두면 정사각 카드 안에 사진 배경이 좁은 직사각형으로 보이기 때문 (2026-12-05 c25).
+ * Python(Pillow)이 없거나 실패하면 원본 그대로
+ */
+async function squareOriginalImage(file, baseName) {
+  try {
+    const dir = join(WORKTREE, IMAGE_DIR);
+    mkdirSync(dir, { recursive: true });
+    const jpg = join(dir, `${baseName}.jpg`);
+    const r = await run(PYTHON, ["-I", join(REPO, "scripts", "curation", "process_image.py"), file, jpg], { cwd: REPO });
+    if (r.code === 0 && existsSync(jpg)) return `/images/curated/${baseName}.jpg`;
+    log("사진 정사각형 정리 실패, 원본 사용", r.out.trim().slice(0, 200));
+  } catch (e) {
+    log("사진 정사각형 정리 실패, 원본 사용", e.message);
+  }
+  return copyOriginalImage(file, baseName);
+}
+
+/** 원본 파일 그대로 (확장자 유지). 정사각형 정리에 실패했을 때만 쓴다 */
 function copyOriginalImage(file, baseName) {
   const ext = (/\.(jpe?g|png|webp)$/i.exec(file)?.[1] ?? "jpg").toLowerCase().replace("jpeg", "jpg");
   const dir = join(WORKTREE, IMAGE_DIR);
@@ -543,8 +562,8 @@ async function handlePhotoGroup(group) {
   const info = group[0];
   await say(
     group.length > 1
-      ? `⏳ 사진 ${group.length}장 받았어요. 첫 장에서 상품 정보를 읽고, 마지막 장을 원본 그대로 대표 사진으로 등록할게요...\n구매처: ${url}`
-      : `⏳ 사진에서 상품 정보를 읽고, 이 사진을 원본 그대로 대표 사진으로 등록할게요...\n구매처: ${url}`,
+      ? `⏳ 사진 ${group.length}장 받았어요. 첫 장에서 상품 정보를 읽고, 마지막 장을 흰 배경 정사각형으로 맞춰 대표 사진으로 등록할게요...\n구매처: ${url}`
+      : `⏳ 사진에서 상품 정보를 읽고, 이 사진을 흰 배경 정사각형으로 맞춰 대표 사진으로 등록할게요...\n구매처: ${url}`,
     replyTo,
   );
   const shots = [];
@@ -575,7 +594,7 @@ async function handlePhotoGroup(group) {
   }
 }
 
-/** /photo cNN: 카드 대표 사진만 교체 (원본 그대로, 캐시가 남지 않게 새 파일 이름) */
+/** /photo cNN: 카드 대표 사진만 교체 (흰 배경 정사각형으로 맞춤, 캐시가 남지 않게 새 파일 이름) */
 async function replacePhoto(id, item, replyTo) {
   await say(`⏳ ${id} 대표 사진을 바꾸는 중입니다...`, replyTo);
   let shot;
@@ -583,7 +602,7 @@ async function replacePhoto(id, item, replyTo) {
     shot = await downloadTelegramImage(item.fileId);
     const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
     const r = await publishEdit(async (source) => {
-      const imageUrl = copyOriginalImage(shot.path, `${id}-${stamp}`);
+      const imageUrl = await squareOriginalImage(shot.path, `${id}-${stamp}`);
       let next;
       try {
         next = setItemImage(source, id, imageUrl);
@@ -698,7 +717,7 @@ async function visionCheck(file, url) {
   console.log("인식 결과:", seen);
   if (!seen) return;
   const product = screenshotProduct(seen, url || "https://example.com/p");
-  console.log(buildItemSource({ id: "cNN", product, category: guessCategory(product), imageUrl: "/images/curated/cNN.jpg", note: "vision 점검 (사진은 원본 그대로 저장)" }));
+  console.log(buildItemSource({ id: "cNN", product, category: guessCategory(product), imageUrl: "/images/curated/cNN.jpg", note: "vision 점검 (사진은 흰 배경 정사각형으로 저장)" }));
 }
 
 const args = process.argv.slice(2);
