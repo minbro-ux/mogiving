@@ -12,7 +12,7 @@ import { sumAmount } from "@/lib/mock";
 import { recallUploadedImage, rememberUploadedImage, uploadImage } from "@/lib/image";
 import { type OwnerClaimInput, applySummary, claimOwnerView, fetchContributionSummary, recallMyContributions, requestDelivery, requestVoucher } from "@/lib/contribute";
 import type { PendingTopup } from "@/lib/contributionStore";
-import { type DepositPrepareResult, type DepositTicket, type MyPendingDeposit, myPendingOrderIds, prepareDeposit, prepareTopupDeposit, recallMyDeposits, rememberMyDeposit, settleMyDeposits, submitDeposit } from "@/lib/deposit";
+import { type DepositPrepareResult, type DepositTicket, type MyPendingDeposit, type MyRefund, myPendingOrderIds, prepareDeposit, prepareTopupDeposit, recallMyDeposits, rememberMyDeposit, settleMyDeposits, submitDeposit } from "@/lib/deposit";
 import type { VoucherType } from "@/lib/policy";
 import { type ShortLink, fundingShareUrl, recallOwnerKey, registerShortLink, rememberOwnerKey, shareFunding, shortShareUrl, toStoredPayload } from "@/lib/share";
 import type { Funding, Phase, Resolution, ShippingAddress } from "@/lib/types";
@@ -43,6 +43,8 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
   const [toast, setToast] = useState<string | null>(null);
   /** 이 기기에서 보낸 뒤 입금 확인을 기다리는 송금 */
   const [myPending, setMyPending] = useState<MyPendingDeposit[]>([]);
+  /** 선물이 먼저 채워져 돌려받을 내 초과 입금 */
+  const [myRefunds, setMyRefunds] = useState<MyRefund[]>([]);
   /** 받는 사람이 받아 둔 처리 대기 중 차액 입금 코드 (서버 기준) */
   const [ownerTopup, setOwnerTopup] = useState<PendingTopup | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -180,7 +182,9 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
       const summary = await fetchContributionSummary(syncShareId, shortLinkRef.current?.key ?? restoredKeyRef.current, myPendingOrderIds(syncShareId));
       if (cancelled || !summary) return;
       // 입금이 확인된 내 송금은 '내가 보낸 엽서'로 옮기고, 남은 것만 입금 확인 중으로 보여준다 (내 주문 번호로 받은 결과로만 맞춘다)
-      setMyPending(settleMyDeposits(syncShareId, summary.mine));
+      const settled = settleMyDeposits(syncShareId, summary.mine);
+      setMyPending(settled.pending);
+      setMyRefunds(settled.refunds);
       setOwnerTopup(summary.topup ?? null);
       const fundingId = currentFundingId.current;
       setFunding((f) => (f && f.id === fundingId ? applySummary(f, summary, recallMyContributions(syncShareId)) : f));
@@ -272,6 +276,7 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
             // 공유받은 공동 선물은 항상 친구 시점 (방문자가 직접 만든 공동 선물은 본인 시점)
             role={sharedVisit && funding.id === initialFunding?.id ? "friend" : role}
             myPending={myPending}
+            myRefunds={myRefunds}
             onRoleChange={
               sharedVisit
                 ? undefined

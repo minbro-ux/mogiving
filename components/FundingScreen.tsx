@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, ChevronRight, Clock, Copy, Flag, Eye, EyeOff, KeyRound, Lock, Map as MapIcon, MapPin, Plus, Share2, ShieldCheck, Smartphone, Sparkles, UserCheck } from "lucide-react";
-import type { MyPendingDeposit } from "@/lib/deposit";
+import { CheckCircle2, ChevronRight, Clock, Copy, Flag, Eye, EyeOff, Info, KeyRound, Lock, Map as MapIcon, MapPin, Plus, Share2, ShieldCheck, Smartphone, Sparkles, UserCheck } from "lucide-react";
+import type { MyPendingDeposit, MyRefund } from "@/lib/deposit";
 import { dDay, kstDateTime, kstMonthDay, percent, shortWon, timeAgo, won } from "@/lib/format";
 import { FEE_PERCENT, feeAmount } from "@/lib/fee";
 import { VOUCHER_SEND_BUSINESS_DAYS } from "@/lib/policy";
@@ -24,6 +24,7 @@ export function FundingScreen({
   funding,
   role,
   myPending = [],
+  myRefunds = [],
   onRoleChange,
   onBrowse,
   onParticipate,
@@ -39,6 +40,8 @@ export function FundingScreen({
   role: Role;
   /** 이 기기에서 보낸 뒤 아직 입금 확인 전인 송금 */
   myPending?: MyPendingDeposit[];
+  /** 선물이 먼저 채워져 돌려받을 내 초과 입금 (이 기기에서 보낸 것만) */
+  myRefunds?: MyRefund[];
   /** 없으면 시점 토글을 숨긴다 (공유 링크 화면) */
   onRoleChange?: (r: Role) => void;
   /** 주최자가 선물 고르기 화면으로 돌아가는 링크. 공유 링크로 들어온 친구에게는 보이지 않는다 */
@@ -151,6 +154,7 @@ export function FundingScreen({
             </div>
           )}
           {myPending.length > 0 && <PendingNote pending={myPending} />}
+          {myRefunds.length > 0 && <RefundNote refunds={myRefunds} />}
         </div>
 
         {hasStakes && (
@@ -462,6 +466,39 @@ function PendingNote({ pending }: { pending: MyPendingDeposit[] }) {
       <p>
         내가 보낸 <b>{won(total)}</b>({pending.map((d) => d.depositCode).join(", ")})은 <b>입금 확인 중</b>이에요. 확인되면 조각에 스탬프가 찍혀요.
       </p>
+    </div>
+  );
+}
+
+/** 입금 확인 때 선물이 먼저 다 채워져 반영하지 못한 내 송금. 운영자가 보낸 계좌로 돌려준다 */
+function RefundNote({ refunds }: { refunds: MyRefund[] }) {
+  return (
+    <div className="mt-3 space-y-2">
+      {refunds.map((r) => (
+        <div key={r.orderId} className="flex items-start gap-2 rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-[12px] leading-relaxed text-ink">
+          <Info size={14} className="mt-[2px] shrink-0" />
+          <p>
+            {r.refund >= r.sent ? (
+              <>
+                내가 보낸 <b>{won(r.sent)}</b>({r.depositCode})이 확인되기 전에 선물이 먼저 다 채워졌어요.{" "}
+              </>
+            ) : (
+              <>
+                내가 보낸 {won(r.sent)}({r.depositCode}) 중 {won(r.sent - r.refund)}만 선물에 담겼어요. 선물이 먼저 다 채워져 남은{" "}
+              </>
+            )}
+            {r.done ? (
+              <>
+                <b>{won(r.refund)}</b>은 <b>보내주신 계좌로 돌려드렸어요.</b>
+              </>
+            ) : (
+              <>
+                <b>{won(r.refund)}</b>은 <b>보내주신 계좌로 돌려드릴게요.</b> 확인 후 순서대로 처리해요.
+              </>
+            )}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }

@@ -159,11 +159,27 @@ function supabaseStore(url: string, serviceKey: string): PaymentStore {
     async mine(shareId, orderIds) {
       if (!orderIds.length) return [];
       const res = await call(
-        `/mogiving_payment_orders?share_id=eq.${encodeURIComponent(shareId)}&order_id=in.(${orderIds.join(",")})&payment_method=eq.transfer&select=order_id,status,contribution_id,recorded_amount,confirmed_at`,
+        `/mogiving_payment_orders?share_id=eq.${encodeURIComponent(shareId)}&order_id=in.(${orderIds.join(",")})&payment_method=eq.transfer&select=order_id,status,contribution_id,recorded_amount,confirmed_at,refund_amount,refund_status`,
       );
       if (!res.ok) throw await fail("mine", res);
-      const rows = (await res.json()) as { order_id: string; status: DepositStatus; contribution_id: string | null; recorded_amount: number | null; confirmed_at: string | null }[];
-      return rows.map((r) => ({ orderId: r.order_id, status: r.status, contributionId: r.contribution_id, recordedAmount: r.recorded_amount ?? 0, confirmedAt: ms(r.confirmed_at) }));
+      const rows = (await res.json()) as {
+        order_id: string;
+        status: DepositStatus;
+        contribution_id: string | null;
+        recorded_amount: number | null;
+        confirmed_at: string | null;
+        refund_amount: number | null;
+        refund_status: RefundStatus | null;
+      }[];
+      return rows.map((r) => ({
+        orderId: r.order_id,
+        status: r.status,
+        contributionId: r.contribution_id,
+        recordedAmount: r.recorded_amount ?? 0,
+        confirmedAt: ms(r.confirmed_at),
+        refundAmount: r.refund_amount ?? 0,
+        refundStatus: r.refund_status ?? "none",
+      }));
     },
 
     async get(orderId) {
@@ -308,7 +324,15 @@ function fileStore(): PaymentStore {
     mine: async (shareId, orderIds) =>
       Object.values(await load())
         .filter((o) => o.shareId === shareId && orderIds.includes(o.orderId))
-        .map((o) => ({ orderId: o.orderId, status: o.status, contributionId: o.contributionId ?? null, recordedAmount: o.recordedAmount ?? 0, confirmedAt: o.confirmedAt })),
+        .map((o) => ({
+          orderId: o.orderId,
+          status: o.status,
+          contributionId: o.contributionId ?? null,
+          recordedAmount: o.recordedAmount ?? 0,
+          confirmedAt: o.confirmedAt,
+          refundAmount: o.refundAmount ?? 0,
+          refundStatus: o.refundStatus ?? "none",
+        })),
     get: async (orderId) => (await load())[orderId] ?? null,
     submit: (orderId) =>
       exclusive(async () => {

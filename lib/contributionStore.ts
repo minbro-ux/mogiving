@@ -41,7 +41,19 @@ export type PendingTopup = { orderId: string; depositCode: string; amount: numbe
 export type FundingDelivery = { requestedAt: number; shipping?: ShippingAddress };
 
 /** 내 송금 주문의 처리 결과 (주문 번호를 아는 보낸 사람에게만) */
-export type MyDepositResult = { orderId: string; status: "issued" | "pending" | "confirmed" | "canceled"; contributionId: string | null; recordedAmount: number; confirmedAt: number | null };
+/**
+ * 보낸 사람 본인에게만 돌려주는 내 송금 처리 결과 (주문 번호를 아는 사람만 조회).
+ * refundAmount > 0: 선물이 먼저 채워져 반영하지 못한 금액 — 운영자가 보낸 계좌로 돌려준다 (refundStatus done이면 반환 완료)
+ */
+export type MyDepositResult = {
+  orderId: string;
+  status: "issued" | "pending" | "confirmed" | "canceled";
+  contributionId: string | null;
+  recordedAmount: number;
+  confirmedAt: number | null;
+  refundAmount: number;
+  refundStatus: "none" | "required" | "failed" | "done";
+};
 
 /** completedNow: 이 결제로 처음 100% 완성됐는지 (운영 알림을 한 번만 보내기 위해) */
 export type ContributeResult = { contribution: StoredContribution; goal: number; collected: number; count: number; completedNow: boolean };

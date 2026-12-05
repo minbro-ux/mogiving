@@ -77,33 +77,74 @@ export function recallMyDeposits(shareId: string): MyPendingDeposit[] {
   }
 }
 
-/** 서버에 처리 결과를 물어볼 내 주문 번호 (입금 확인 전인 것만) */
-export const myPendingOrderIds = (shareId: string) => recallMyDeposits(shareId).map((d) => d.orderId);
+/* ----------------------- 돌려받을 초과 입금 (이 브라우저에만 보관) ----------------------- */
+
+/**
+ * 입금 확인 시점에 선물이 먼저 다 채워져 반영하지 못한 금액. 운영자가 보낸 계좌로 돌려준다.
+ * sent: 보낸 금액, refund: 돌려줄 금액 (sent와 같으면 전액), done: 운영자가 반환 완료로 표시함
+ */
+export type MyRefund = { orderId: string; depositCode: string; sent: number; refund: number; done: boolean };
+const refundKey = (shareId: string) => `mogiving:my-refunds:${shareId}`;
+
+export function recallMyRefunds(shareId: string): MyRefund[] {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(refundKey(shareId)) ?? "[]");
+    return Array.isArray(v) ? (v as MyRefund[]).filter((r) => r && typeof r.orderId === "string" && r.refund > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMyRefunds(shareId: string, list: MyRefund[]) {
+  try {
+    localStorage.setItem(refundKey(shareId), JSON.stringify(list.slice(-20)));
+  } catch {
+    /* 저장 공간이 막힌 환경에서는 생략 */
+  }
+}
+
+/** 서버에 처리 결과를 물어볼 내 주문 번호: 입금 확인 전인 것 + 아직 반환 완료 전인 초과 입금 */
+export const myPendingOrderIds = (shareId: string) => [
+  ...recallMyDeposits(shareId).map((d) => d.orderId),
+  ...recallMyRefunds(shareId)
+    .filter((r) => !r.done)
+    .map((r) => r.orderId),
+];
+
+export type MyDepositState = { pending: MyPendingDeposit[]; refunds: MyRefund[] };
 
 /**
  * 운영자가 입금을 확인한 송금은 기억해 둔 목록에서 빼고 '내가 보낸 엽서'로 옮긴다.
- * 다른 친구의 금액은 서버가 가리므로, 내 주문 번호로 받은 처리 결과(mine)로만 맞춘다. 남은(아직 확인 전) 목록을 돌려준다.
+ * 다른 친구의 금액은 서버가 가리므로, 내 주문 번호로 받은 처리 결과(mine)로만 맞춘다.
+ * 선물이 먼저 채워져 일부(또는 전액)를 반영하지 못했으면 돌려받을 금액으로 기억해 안내한다.
  * mine이 없으면(조회 실패 등) 아무것도 바꾸지 않는다
  */
-export function settleMyDeposits(shareId: string, mine: MyDepositResult[] | undefined): MyPendingDeposit[] {
+export function settleMyDeposits(shareId: string, mine: MyDepositResult[] | undefined): MyDepositState {
   const pending = recallMyDeposits(shareId);
-  if (!pending.length || !mine) return pending;
+  const refunds = recallMyRefunds(shareId);
+  if (!mine || (!pending.length && !refunds.length)) return { pending, refunds };
   const byId = new Map(mine.map((r) => [r.orderId, r]));
   const left: MyPendingDeposit[] = [];
+  const nextRefunds = refunds.map((f) => (byId.get(f.orderId)?.refundStatus === "done" ? { ...f, done: true } : f));
   for (const d of pending) {
     const r = byId.get(d.orderId);
     if (!r || r.status === "issued" || r.status === "pending") {
       left.push(d);
       continue;
     }
-    // 확인됐는데 반영된 금액이 0이면(이미 다 채워진 뒤 입금) 운영자가 돌려주므로 엽서로 옮기지 않는다. 취소된 주문도 목록에서 뺀다
-    if (r.status === "confirmed" && r.contributionId && r.recordedAmount > 0)
+    // 취소된 주문은 목록에서만 뺀다
+    if (r.status !== "confirmed") continue;
+    if (r.contributionId && r.recordedAmount > 0)
       rememberMyContribution(shareId, { id: r.contributionId, nickname: d.nickname, message: d.message, amount: r.recordedAmount, createdAt: r.confirmedAt ?? Date.now() });
+    const refund = r.refundAmount ?? 0;
+    if (refund > 0 && !nextRefunds.some((f) => f.orderId === d.orderId))
+      nextRefunds.push({ orderId: d.orderId, depositCode: d.depositCode, sent: r.recordedAmount + refund, refund, done: r.refundStatus === "done" });
   }
   try {
     localStorage.setItem(pendingKey(shareId), JSON.stringify(left));
   } catch {
     /* 저장 공간이 막힌 환경에서는 생략 */
   }
-  return left;
+  saveMyRefunds(shareId, nextRefunds);
+  return { pending: left, refunds: nextRefunds };
 }
