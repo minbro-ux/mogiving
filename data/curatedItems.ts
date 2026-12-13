@@ -220,6 +220,36 @@ const ITEMS: CuratedItem[] = [
       })),
     ),
   },
+  {
+    // 2026-12-13 K2 공식몰(k-village) 판매가 314,000원 (정상가 359,000원), 5색 × 사이즈 90~120 전 옵션 동일가
+    // 사이즈 목록은 페이지가 JS로 불러와 확인 못 함 → 요청대로 90~120
+    id: "c27",
+    brand: "K2",
+    name: "K2 에어로스피어 ZERO",
+    price: 314_000,
+    pieceUnit: 10_000,
+    emoji: "🧥",
+    bg: "#EEF0F2",
+    category: "패션/잡화",
+    mall: "k-village.co.kr",
+    url: "https://www.k-village.co.kr/goods/KMU26543BH",
+    imageUrl: "/images/curated/c27-bluegray.jpg",
+    options: [
+      { key: "bluegray", label: "Blue GRAY", code: "KMU26543BH" },
+      { key: "earthstone", label: "Earth stone", code: "KMU26543JX" },
+      { key: "orange", label: "D/Orange", code: "KMU26543O7" },
+      { key: "silver", label: "SILVER", code: "KMU26543SV" },
+      { key: "black", label: "Black", code: "KMU26543Z1" },
+    ].flatMap((color) =>
+      ["90", "95", "100", "105", "110", "115", "120"].map((size) => ({
+        id: `${color.key}-${size}`,
+        label: `${color.label} · ${size}`,
+        price: 314_000,
+        imageUrl: `/images/curated/c27-${color.key}.jpg`,
+        purchaseUrl: `https://www.k-village.co.kr/goods/${color.code}`,
+      })),
+    ),
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
