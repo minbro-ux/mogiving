@@ -204,11 +204,12 @@ const ITEMS: CuratedItem[] = [
     category: "패션/잡화",
     mall: "k-village.co.kr",
     url: "https://www.k-village.co.kr/goods/KMW26551JS",
-    imageUrl: "/images/curated/c26.jpg",
+    // 메인 카드 사진은 첫 옵션 사진이라 블랙을 맨 앞에 둔다 (옵션 순서만 바꿨고 id는 그대로)
+    imageUrl: "/images/curated/c26-black.jpg",
     options: [
+      { idPrefix: "black-", label: "BLACK", image: "c26-black.jpg", url: "https://www.k-village.co.kr/goods/KMW26551Z1" },
       { idPrefix: "", label: "D/GRAYISH BEIGE", image: "c26.jpg", url: "https://www.k-village.co.kr/goods/KMW26551JS" },
       { idPrefix: "charcoal-", label: "URBAN CHARCOAL", image: "c26-charcoal.jpg", url: "https://www.k-village.co.kr/goods/KMW265519C" },
-      { idPrefix: "black-", label: "BLACK", image: "c26-black.jpg", url: "https://www.k-village.co.kr/goods/KMW26551Z1" },
     ].flatMap((color) =>
       ["95", "100", "105", "110", "115", "120"].map((size) => ({
         id: `${color.idPrefix}${size}`,
