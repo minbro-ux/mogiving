@@ -265,11 +265,12 @@ function ProductCard({ item, onClick }: { item: CuratedItem; onClick: () => void
   // 가장 싼 옵션의 조각 수 (옵션마다 단가가 다를 수 있어 옵션이 반영된 상품으로 계산)
   const cheapest = item.options?.length ? item.options.reduce((a, b) => (b.price < a.price ? b : a)) : undefined;
   const { total } = curatedPieces(min, curatedProduct(item, cheapest?.id).pieceUnit ?? item.pieceUnit);
+  const cardProduct = curatedProduct(item, item.options?.find((o) => o.imageUrl === item.imageUrl)?.id);
   return (
     <button onClick={onClick} className="overflow-hidden rounded-2xl border border-line bg-white text-left transition active:scale-[0.98]">
       <div className="relative">
-        {/* 카드 사진은 상품의 imageUrl 우선 (기본 선택 옵션과 다른 색을 대표 사진으로 쓸 수 있게) */}
-        <ProductThumb product={{ ...curatedProduct(item), imageUrl: item.imageUrl ?? curatedProduct(item).imageUrl }} size="lg" className="!aspect-square !rounded-none !text-[64px]" imgClassName="p-6" />
+        {/* 카드는 상품 imageUrl과 같은 사진의 옵션으로 보여 준다 (기본 선택 옵션과 다른 색을 대표 사진으로 쓰고, 대체 텍스트도 그 옵션 이름으로) */}
+        <ProductThumb product={cardProduct} size="lg" className="!aspect-square !rounded-none !text-[64px]" imgClassName="p-6" />
         {tag && <span className="absolute left-2.5 top-2.5 -rotate-3 rounded-md bg-point px-1.5 py-[2px] font-display text-[10px] font-black tracking-[0.06em] text-on-point">{tag}</span>}
         <span className="absolute bottom-2.5 left-2.5 rounded-full bg-ink px-2 py-[3px] font-display text-[10px] font-extrabold tracking-[0.04em] text-white">
           {total}
