@@ -192,10 +192,11 @@ const ITEMS: CuratedItem[] = [
     imageUrl: "/images/curated/c25-20261205.jpg",
   },
   {
-    // 2026-12-13 K2 공식몰(k-village) 판매가 465,000원 (정상가 540,000원), 사이즈 전 옵션 동일가
+    // 2026-12-13 K2 공식몰(k-village) 판매가 465,000원 (정상가 540,000원), 3색 × 사이즈 95~120 전 옵션 동일가
+    // 칩이 단일 선택이라 "색상 / 사이즈"로 묶는다. 처음 배포한 베이지 옵션 id("95"~"120")는 공유 링크 복원용이라 유지
     id: "c26",
     brand: "K2",
-    name: "K2 솔라스피어 이그니스 W/S 다운 (D/GRAYISH BEIGE)",
+    name: "K2 솔라스피어 이그니스 W/S 다운",
     price: 465_000,
     pieceUnit: 10_000,
     emoji: "🧥",
@@ -204,7 +205,19 @@ const ITEMS: CuratedItem[] = [
     mall: "k-village.co.kr",
     url: "https://www.k-village.co.kr/goods/KMW26551JS",
     imageUrl: "/images/curated/c26.jpg",
-    options: ["95", "100", "105", "110", "115", "120"].map((size) => ({ id: size, label: size, price: 465_000 })),
+    options: [
+      { idPrefix: "", label: "D/GRAYISH BEIGE", image: "c26.jpg", url: "https://www.k-village.co.kr/goods/KMW26551JS" },
+      { idPrefix: "charcoal-", label: "URBAN CHARCOAL", image: "c26-charcoal.jpg", url: "https://www.k-village.co.kr/goods/KMW265519C" },
+      { idPrefix: "black-", label: "BLACK", image: "c26-black.jpg", url: "https://www.k-village.co.kr/goods/KMW26551Z1" },
+    ].flatMap((color) =>
+      ["95", "100", "105", "110", "115", "120"].map((size) => ({
+        id: `${color.idPrefix}${size}`,
+        label: `${color.label} / ${size}`,
+        price: 465_000,
+        imageUrl: `/images/curated/${color.image}`,
+        purchaseUrl: color.url,
+      })),
+    ),
   },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
