@@ -191,6 +191,21 @@ const ITEMS: CuratedItem[] = [
     url: "https://www.apc-korea.com/product/productDetail?pcode=P000133355&dispCtgrNo=44398",
     imageUrl: "/images/curated/c25-20261205.jpg",
   },
+  {
+    // 2026-12-13 K2 공식몰(k-village) 판매가 465,000원 (정상가 540,000원), 사이즈 전 옵션 동일가
+    id: "c26",
+    brand: "K2",
+    name: "K2 솔라스피어 이그니스 W/S 다운 (D/GRAYISH BEIGE)",
+    price: 465_000,
+    pieceUnit: 10_000,
+    emoji: "🧥",
+    bg: "#EEF0F2",
+    category: "패션/잡화",
+    mall: "k-village.co.kr",
+    url: "https://www.k-village.co.kr/goods/KMW26551JS",
+    imageUrl: "/images/curated/c26.jpg",
+    options: ["95", "100", "105", "110", "115", "120"].map((size) => ({ id: size, label: size, price: 465_000 })),
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
