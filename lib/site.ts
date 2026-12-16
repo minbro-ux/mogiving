@@ -25,5 +25,5 @@ export function linkOrigin() {
   return configured && !local ? configured : window.location.origin;
 }
 
-/** 모기빙 기본 썸네일 (app/opengraph-image.tsx) */
-export const DEFAULT_OG_IMAGE = "/opengraph-image";
+/** 모기빙 기본 썸네일 (app/opengraph-image.tsx). 그림을 바꾸면 v를 올려 메신저가 저장해 둔 예전 그림 대신 새로 받게 한다 */
+export const DEFAULT_OG_IMAGE = "/opengraph-image?v=2";
