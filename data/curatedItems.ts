@@ -250,6 +250,20 @@ const ITEMS: CuratedItem[] = [
       })),
     ),
   },
+  {
+    // 2026-12-17 운영자가 알려준 판매가·사진으로 등록 (네이버 스토어는 자동 조회 불가). 선물 총액 876,800원 → 2만 원 × 44조각 (마지막 조각 16,800원)
+    id: "c28",
+    brand: "DJI",
+    name: "DJI Osmo Pocket 4 크리에이터 콤보 짐벌 카메라",
+    price: 835_000,
+    pieceUnit: 20_000,
+    emoji: "📷",
+    bg: "#EEF0F2",
+    category: "테크",
+    mall: "DJI 공식스토어",
+    url: "https://brand.naver.com/dji/products/13369098681",
+    imageUrl: "/images/curated/c28.jpg",
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
