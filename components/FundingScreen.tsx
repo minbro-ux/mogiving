@@ -534,7 +534,7 @@ function StatusCard({ funding, raised, isOwner, onResolve }: { funding: Funding;
 
   if (phase === "active") return null;
 
-  if (phase === "done" && resolution) return <ResolutionCard resolution={resolution} ownerName={funding.ownerName} isOwner={isOwner} />;
+  if (phase === "done" && resolution) return <ResolutionCard resolution={resolution} feePercent={funding.feePercent ?? FEE_PERCENT} ownerName={funding.ownerName} isOwner={isOwner} />;
 
   const under = phase === "under";
   return (
@@ -544,7 +544,7 @@ function StatusCard({ funding, raised, isOwner, onResolve }: { funding: Funding;
       <p className="mt-1 text-[14px] leading-relaxed text-grey-700">
         {isOwner
           ? under
-            ? `친구들이 보낸 ${won(raised)}은 그대로 있어요. 차액 ${won(funding.goal - raised)}을 보내고 실물로 받거나, 모인 금액에서 수수료를 뺀 만큼 모바일 상품권으로 받을 수 있어요.`
+            ? `친구들이 보낸 ${won(raised)}은 그대로 있어요. 차액 ${won(funding.goal - raised)}을 보내고 실물로 받거나, ${funding.feePercent === 0 ? "모인 금액만큼" : "모인 금액에서 수수료를 뺀 만큼"} 모바일 상품권으로 받을 수 있어요.`
             : "배송지를 알려 주시면 주문해서 보내 드려요."
           : under
             ? `보내 주신 선물은 기간이 끝나도 사라지지 않아요. ${funding.ownerName}님이 차액을 보태 실물로 받거나 모바일 상품권으로 받아요.`
@@ -564,8 +564,8 @@ const REASON_TEXT: Record<GiftReason, string> = {
   topup: "내가 차액을 보태 완성한 선물",
 };
 
-function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: FundingGift | FundingVoucher; ownerName: string; isOwner: boolean }) {
-  if (resolution.kind === "voucher") return <VoucherCard voucher={resolution} ownerName={ownerName} isOwner={isOwner} />;
+function ResolutionCard({ resolution, feePercent, ownerName, isOwner }: { resolution: FundingGift | FundingVoucher; feePercent: number; ownerName: string; isOwner: boolean }) {
+  if (resolution.kind === "voucher") return <VoucherCard voucher={resolution} feePercent={feePercent} ownerName={ownerName} isOwner={isOwner} />;
   const r = resolution;
 
   // 친구 시점: 금액은 숨기고 전달 완료만 안내
@@ -632,7 +632,7 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
           <PayRow k="친구들이 보낸 금액" v={won(r.collected)} />
           {r.extraPaid ? <PayRow k="내가 보탠 차액" v={won(r.extraPaid)} /> : null}
           <PayRow k="선물 가격" v={won(r.product.price)} />
-          <PayRow k={`수수료 ${FEE_PERCENT}%`} v={won(feeAmount(r.product.price))} />
+          {feePercent > 0 ? <PayRow k={`수수료 ${feePercent}%`} v={won(feeAmount(r.product.price, feePercent))} /> : <PayRow k="수수료" v="무료" />}
         </dl>
 
         <p className="mt-3 flex items-center justify-center gap-1 text-[12px] text-grey-500">
@@ -669,7 +669,7 @@ function NextRoundBanner({ round, onClick }: { round: number; onClick: () => voi
 }
 
 /** 모바일 상품권 전환 신청 결과 */
-function VoucherCard({ voucher: v, ownerName, isOwner }: { voucher: FundingVoucher; ownerName: string; isOwner: boolean }) {
+function VoucherCard({ voucher: v, feePercent, ownerName, isOwner }: { voucher: FundingVoucher; feePercent: number; ownerName: string; isOwner: boolean }) {
   if (!isOwner)
     return (
       <div className="rounded-[20px] border border-ink bg-point-soft p-5 text-center">
@@ -688,7 +688,7 @@ function VoucherCard({ voucher: v, ownerName, isOwner }: { voucher: FundingVouch
       </div>
       <dl className="mt-3 space-y-2 rounded-xl bg-canvas p-3.5 text-[13px]">
         {v.voucherType && <PayRow k="상품권 종류" v={v.voucherType} />}
-        {v.amount !== undefined && <PayRow k="전환 금액 (수수료 제외)" v={won(v.amount)} />}
+        {v.amount !== undefined && <PayRow k={feePercent > 0 ? "전환 금액 (수수료 제외)" : "전환 금액 (수수료 무료)"} v={won(v.amount)} />}
         {v.amount !== undefined && v.voucherType && <PayRow k="지급 내역" v={voucherSplitText(v.voucherType, v.amount)} />}
         <PayRow k="신청 일시" v={kstDateTime(v.requestedAt)} />
         {v.sentAt && <PayRow k="발송 완료" v={kstDateTime(v.sentAt)} />}

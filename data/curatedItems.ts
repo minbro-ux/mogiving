@@ -302,8 +302,8 @@ export function curatedPieceUnit(maxPrice: number): CuratedPieceUnit {
   return CURATED_PIECE_UNITS.find((u) => Math.ceil(goal / u) <= MAX_CURATED_PIECES) ?? CURATED_PIECE_UNITS[CURATED_PIECE_UNITS.length - 1];
 }
 
-export function curatedPieces(price: number, unit: number) {
-  const goal = goalWithFee(price);
+export function curatedPieces(price: number, unit: number, feePercent?: number) {
+  const goal = goalWithFee(price, feePercent);
   return { goal, unit, total: pieceInfo(goal, 0, unit).total };
 }
 

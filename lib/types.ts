@@ -103,6 +103,8 @@ export type Funding = {
   id: string;
   product: Product;
   goal: number;
+  /** 이 선물의 플랫폼 수수료(%). 선착순 무료면 0, 없으면 기본 수수료 */
+  feePercent?: number;
   title: string;
   ownerName: string;
   ownerMessage: string;

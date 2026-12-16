@@ -475,7 +475,7 @@ export async function getFundingSummary(shareId: string, ownerKey?: string, myOr
   const summary = await getContributionSummary(shareId, ownerKey);
   if (!summary) return null;
   const share = await getShare(shareId);
-  const goal = summary.goal && summary.goal > 0 ? summary.goal : share ? goalWithFee(share.p.price) : 0;
+  const goal = summary.goal && summary.goal > 0 ? summary.goal : share ? goalWithFee(share.p.price, summary.feePercent) : 0;
   const status = giftStatusOf({ stored: summary.status, collected: summary.collected, goal, deadline: share?.d ?? Date.now() });
   const stored = await getDelivery(shareId);
   // 배송지·차액 입금 코드는 수령인에게만 내보낸다
@@ -494,7 +494,7 @@ export async function fundingAvailability(shareId: string) {
   if (!share) return null;
   const summary = await getFundingSummary(shareId);
   if (!summary) return null;
-  const goal = summary.goal && summary.goal > 0 ? summary.goal : goalWithFee(share.p.price);
+  const goal = summary.goal && summary.goal > 0 ? summary.goal : goalWithFee(share.p.price, summary.feePercent);
   const status = summary.status ?? "ACTIVE";
   return {
     status,
@@ -505,6 +505,7 @@ export async function fundingAvailability(shareId: string) {
     pendingChoice: status === "PENDING_CHOICE" && !summary.delivery,
     remaining: Math.max(0, goal - summary.collected),
     goal,
+    feePercent: summary.feePercent,
     collected: summary.collected,
     productName: share.p.name,
     recipientName: share.o,

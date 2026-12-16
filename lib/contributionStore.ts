@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "crypto";
 import { isClaimToken } from "./ownerClaim";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
+import { storedFeePercent } from "./fee";
 import { isGiftStatus } from "./giftStatus";
 import type { GiftStatus, ShippingAddress } from "./types";
 
@@ -18,6 +19,8 @@ export type FundingVoucherInfo = { requestedAt: number; type?: string; amount?: 
 
 export type ContributionSummary = {
   goal: number | null;
+  /** 이 선물의 플랫폼 수수료(%). 선착순 무료 선물은 0 */
+  feePercent?: number;
   collected: number;
   count: number;
   /** 수령인이 아니면 nickname·message는 빈 문자열, amount는 0 (다른 친구의 이름·메시지·금액은 수령인에게만) */
@@ -151,7 +154,7 @@ function supabaseStore(url: string, serviceKey: string): ContributionStore {
       const shareRes = await call(`/mogiving_shares?id=eq.${encodeURIComponent(shareId)}&select=*`);
       if (!shareRes.ok) throw new ContributeError("store_unavailable", `supabase shares ${shareRes.status}`, await readError(shareRes));
       const share = (
-        (await shareRes.json()) as { goal: number | null; collected_amount: number; contribution_count: number; key_hash: string; gift_status?: string; voucher_request?: StoredVoucher }[]
+        (await shareRes.json()) as { goal: number | null; collected_amount: number; contribution_count: number; key_hash: string; gift_status?: string; voucher_request?: StoredVoucher; payload?: { x?: { f?: unknown } } }[]
       )[0];
       if (!share) return null;
       const isOwner = !!ownerKey && (hashKey(ownerKey) === share.key_hash || isClaimToken(shareId, ownerKey));
@@ -160,6 +163,7 @@ function supabaseStore(url: string, serviceKey: string): ContributionStore {
       const rows = (await listRes.json()) as { id: string; nickname: string; message: string; amount: number; created_at: string }[];
       return {
         goal: share.goal,
+        feePercent: storedFeePercent(share.payload?.x?.f),
         collected: share.collected_amount,
         count: share.contribution_count,
         status: isGiftStatus(share.gift_status) ? share.gift_status : undefined,
@@ -190,7 +194,7 @@ function fileStore(): ContributionStore {
       return fallback;
     }
   };
-  type Share = { keyHash: string; deliveryRequestedAt?: number; voucher?: StoredVoucher; payload: { d: number; p: { price: number }; x?: { g?: number } } };
+  type Share = { keyHash: string; deliveryRequestedAt?: number; voucher?: StoredVoucher; payload: { d: number; p: { price: number }; x?: { g?: number; f?: number } } };
   const goalOf = (s: Share) => s.payload.x?.g || s.payload.p.price;
 
   const append = async (shareId: string, check: (share: Share, goal: number, collected: number) => number, input: { nickname: string; message: string }): Promise<ContributeResult> => {
@@ -244,6 +248,7 @@ function fileStore(): ContributionStore {
       const list = (await readJson<Record<string, StoredContribution[]>>(file, {}))[shareId] ?? [];
       return {
         goal: goalOf(share),
+        feePercent: storedFeePercent(share.payload.x?.f),
         collected: list.reduce((s, c) => s + c.amount, 0),
         count: list.length,
         status: share.voucher ? "CONVERTED_VOUCHER" : undefined,

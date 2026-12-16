@@ -175,5 +175,5 @@ export function applySummary(f: Funding, s: ContributionSummary, mine: StoredCon
   const raised = participants.reduce((sum, p) => sum + p.amount, 0);
   const status: GiftStatus = s.status ?? (raised >= goal ? "COMPLETED_FULL" : f.deadline <= Date.now() ? "PENDING_CHOICE" : "ACTIVE");
   const { phase, resolution } = phaseFromStatus(status, s, f.product, participants);
-  return { ...f, goal, participants, phase, resolution };
+  return { ...f, goal, feePercent: s.feePercent ?? f.feePercent, participants, phase, resolution };
 }

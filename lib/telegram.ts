@@ -103,11 +103,11 @@ export function deliveryRequestedMessage(a: { shareId: string; productName: stri
   ].join("\n");
 }
 
-export function voucherRequestedMessage(a: { shareId: string; productName: string; name: string; phone: string; amount: number; collected: number; voucherType: string }) {
+export function voucherRequestedMessage(a: { shareId: string; productName: string; name: string; phone: string; amount: number; collected: number; voucherType: string; feePercent?: number }) {
   return [
     "[🎁 모바일 상품권 전환 신청]",
     `수령인: ${a.name} / ${a.phone}`,
-    `전환 금액: ${won(a.amount)} (적립 금액 ${won(a.collected)}에서 수수료 제외, 1,000원 단위 내림)`,
+    `전환 금액: ${won(a.amount)} (적립 금액 ${won(a.collected)}${a.feePercent === 0 ? ", 선착순 수수료 무료" : "에서 수수료 제외"}, 1,000원 단위 내림)`,
     `희망 상품권 종류: ${a.voucherType}`,
     `보낼 내역: ${voucherSplitShort(a.voucherType, a.amount)}${splitVoucher(a.amount).gs25 > 0 ? ` (GS25 ${gs25PiecesText(splitVoucher(a.amount).gs25)})` : ""}`,
     `원래 선물: ${a.productName}`,
@@ -116,13 +116,13 @@ export function voucherRequestedMessage(a: { shareId: string; productName: strin
 }
 
 /** 🎁 새 위시리스트(공동 선물 링크) 생성 */
-export function giftCreatedMessage(a: { shareId: string; ownerName: string; productName: string; goal: number; deadline: number; productUrl?: string }) {
+export function giftCreatedMessage(a: { shareId: string; ownerName: string; productName: string; goal: number; deadline: number; productUrl?: string; feeFree?: boolean }) {
   const until = new Date(a.deadline).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
   return [
     "[🎁 새 위시리스트 생성]",
     `받는 사람: ${a.ownerName}`,
     `선물 상품: ${a.productName}`,
-    `목표 금액: ${won(a.goal)}`,
+    `목표 금액: ${won(a.goal)}${a.feeFree ? " (선착순 수수료 무료)" : ""}`,
     `마감일: ${until} (KST)`,
     ...(a.productUrl ? [`원본 상품 링크: ${a.productUrl}`] : []),
     `바로 확인: ${giftUrl(a.shareId)}`,

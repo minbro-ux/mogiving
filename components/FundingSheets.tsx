@@ -410,6 +410,7 @@ export function ShareSheet({
         <Link2 size={17} className="shrink-0 text-grey-500" />
         <span className={`flex-1 truncate text-[15px] font-medium ${link ? "text-ink" : "text-grey-400"}`}>{link ?? "링크를 만들고 있어요…"}</span>
       </div>
+      {funding?.feePercent === 0 && <p className="mt-3 rounded-2xl bg-point-soft px-4 py-3 text-[14px] font-bold text-ink">선착순 안에 들어 수수료 없이 만들어졌어요. 선물 총액은 {won(funding.goal)}이에요.</p>}
       <Button className="mt-3" variant={copied ? "weak" : "primary"} onClick={copy} disabled={!link}>
         {copied ? <Check size={19} strokeWidth={3} /> : <Copy size={18} />} {copied ? "복사 완료! 친구에게 붙여넣어 보내세요" : "링크 복사하기"}
       </Button>

@@ -39,7 +39,7 @@ describe("공동 선물 상태와 수령 방식", () => {
       r: 0,
       d: Date.now() + 3 * 24 * 60 * 60 * 1000,
       p: { id: "p1", brand: "브랜드", name: "선물", price, emoji: "🎁", bg: "#fff", category: "기타", mall: "기타" } as never,
-    });
+    }, undefined, undefined, false); // 기본 수수료 5% 선물 (선착순 무료는 feePromo.test.ts)
 
   /** 기간이 끝난 것으로 만든다 (마감일은 API로 바꿀 수 없으므로 파일을 직접 고친다) */
   const expire = async (id: string) => {

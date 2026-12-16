@@ -38,9 +38,9 @@ export const alertDeliveryRequested = (shareId: string, shipping: ShippingAddres
   });
 
 /** 🎁 모바일 상품권 전환 신청 */
-export const alertVoucherRequested = (shareId: string, productName: string, r: VoucherRequest) =>
+export const alertVoucherRequested = (shareId: string, productName: string, r: VoucherRequest, feePercent?: number) =>
   safely("모바일 상품권 전환", () =>
-    sendTelegramAlert(voucherRequestedMessage({ shareId, productName, name: r.name, phone: r.phone, amount: r.amount, collected: r.collected, voucherType: r.type })),
+    sendTelegramAlert(voucherRequestedMessage({ shareId, productName, name: r.name, phone: r.phone, amount: r.amount, collected: r.collected, voucherType: r.type, feePercent })),
   );
 
 /** 🎁 새 위시리스트 생성. 목표 금액·마감일은 서버가 저장한 값으로 보고한다 */
@@ -49,7 +49,7 @@ export const alertGiftCreated = (shareId: string) =>
     const ops = await getShareForOps(shareId);
     if (!ops) return;
     const p: SharePayload = ops.payload;
-    await sendTelegramAlert(giftCreatedMessage({ shareId, ownerName: p.o, productName: p.p.name, goal: p.x?.g ?? p.p.price, deadline: p.d, productUrl: p.x?.u }));
+    await sendTelegramAlert(giftCreatedMessage({ shareId, ownerName: p.o, productName: p.p.name, goal: p.x?.g ?? p.p.price, deadline: p.d, productUrl: p.x?.u, feeFree: p.x?.f === 0 }));
   });
 
 /** 💸 송금 완료 신고 (입금 코드·선물 제목·보낸 사람·금액) */

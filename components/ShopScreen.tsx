@@ -11,7 +11,7 @@ import { type FundingPurpose, purposePreset } from "@/lib/purpose";
 import type { Funding } from "@/lib/types";
 import { AgeConsent } from "./AgeConsent";
 import { CurationRequestSheet } from "./CurationRequestSheet";
-import { FeeSummary, FormField, inputClass } from "./FundingForm";
+import { FeeSummary, FormField, inputClass, useFreeFeeSlots } from "./FundingForm";
 import { LinkImportSheet } from "./LinkImportSheet";
 import { BottomSheet, Button, Eyebrow, ProductThumb } from "./ui";
 import { WishRequestSheet } from "./WishRequestSheet";
@@ -311,6 +311,7 @@ const OCCASIONS: { id: FundingPurpose; label: string; title: string }[] = [
 ];
 
 function QuickCreateSheet({ item, onClose, onCreate }: { item: CuratedItem | null; onClose: () => void; onCreate: (f: Funding) => void }) {
+  const freeSlots = useFreeFeeSlots();
   const [ownerName, setOwnerName] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [occasion, setOccasion] = useState<FundingPurpose>("birthday");
@@ -324,7 +325,7 @@ function QuickCreateSheet({ item, onClose, onCreate }: { item: CuratedItem | nul
   if (!item) return null;
   // 고른 옵션의 가격·사진·이름이 반영된 상품. 옵션을 바꾸면 가격·선물 총액·조각 수·상품명이 바로 바뀐다
   const p = curatedProduct(item, optionId);
-  const pieces = curatedPieces(p.price, p.pieceUnit ?? item.pieceUnit);
+  const pieces = curatedPieces(p.price, p.pieceUnit ?? item.pieceUnit, freeSlots > 0 ? 0 : undefined);
   const priceVaries = curatedPriceRange(item).varies;
   const name = ownerName.trim();
   const validDate = !!range && date >= range.min && date <= range.max;
@@ -393,7 +394,7 @@ function QuickCreateSheet({ item, onClose, onCreate }: { item: CuratedItem | nul
         </FormField>
       )}
 
-      <FeeSummary basePrice={p.price} />
+      <FeeSummary basePrice={p.price} freeSlots={freeSlots} />
 
       <FormField label="받는 사람 이름 (닉네임)" hint={<span className="text-[12px] font-bold text-coral">필수</span>}>
         <input value={ownerName} maxLength={20} onChange={(e) => setOwnerName(e.target.value)} placeholder="예) 예진" className={inputClass} autoFocus />

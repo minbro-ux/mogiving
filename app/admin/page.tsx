@@ -141,6 +141,7 @@ export default async function AdminPage({ searchParams }: Props) {
                   <div className="font-medium">
                     {won(r.raised)} <span className="text-gray-400">/ {won(r.goal)}</span>
                   </div>
+                  {r.feeFree && <div className="mt-0.5 text-[11px] font-semibold text-green-700">선착순 수수료 무료</div>}
                   <div className="mt-1 flex items-center gap-2">
                     <div className="h-1.5 w-24 overflow-hidden rounded-full bg-gray-200">
                       <div className={`h-full ${r.rate >= 100 ? "bg-green-500" : "bg-blue-500"}`} style={{ width: `${Math.min(100, r.rate)}%` }} />

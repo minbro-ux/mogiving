@@ -60,7 +60,8 @@ export function ResolutionSheet({
   const { goal, product } = funding;
   const firstStep: Step = funding.phase === "achieved" ? "address" : "choice";
   const remaining = Math.max(0, goal - raised);
-  const voucherValue = voucherAmount(raised);
+  const feePercent = funding.feePercent ?? FEE_PERCENT;
+  const voucherValue = voucherAmount(raised, feePercent);
   const extraPaid = funding.participants.filter((p) => p.nickname === "차액 결제").reduce((s, p) => s + p.amount, 0);
 
   const [step, setStep] = useState<Step>(firstStep);
@@ -240,7 +241,7 @@ export function ResolutionSheet({
               </>
             ) : voucherValue > 0 ? (
               <>
-                모인 금액 {won(raised)}에서 수수료({FEE_PERCENT}%)를 빼고 1,000원 단위로 맞춘 <b className="text-grey-900">{won(voucherValue)}</b>을 모바일 상품권으로 받아요.
+                모인 금액 {won(raised)}{feePercent > 0 ? `에서 수수료(${feePercent}%)를 빼고` : "을 수수료 없이"} 1,000원 단위로 맞춘 <b className="text-grey-900">{won(voucherValue)}</b>을 모바일 상품권으로 받아요.
               </>
             ) : raised > 0 ? (
               <>모인 금액이 적어서 상품권으로 받을 수 없어요. 상품권은 1,000원 단위로 보내 드려요.</>
@@ -268,7 +269,7 @@ export function ResolutionSheet({
         title="모바일 상품권으로 받기"
         description={
           <>
-            받을 금액 <b className="text-grey-900">{won(voucherValue)}</b> (모인 금액 {won(raised)} − 수수료 {FEE_PERCENT}%, 1,000원 단위 내림)
+            받을 금액 <b className="text-grey-900">{won(voucherValue)}</b> (모인 금액 {won(raised)}{feePercent > 0 ? ` − 수수료 ${feePercent}%` : ", 수수료 무료"}, 1,000원 단위 내림)
           </>
         }
         footer={

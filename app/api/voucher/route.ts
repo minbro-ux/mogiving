@@ -40,13 +40,13 @@ export async function POST(req: NextRequest) {
     if (await openTopupOrder(shareId)) return bad("topup_in_progress", 409);
     // 1,000원 단위로 내리면 0원이 되는 적립 금액(1,050원 미만)은 상품권으로 보낼 수 없다
     const funding = await fundingAvailability(shareId);
-    if (funding && funding.collected > 0 && voucherAmount(funding.collected) <= 0) return bad("voucher_too_small", 409);
+    if (funding && funding.collected > 0 && voucherAmount(funding.collected, funding.feePercent) <= 0) return bad("voucher_too_small", 409);
     const r = await convertShareVoucher(shareId, { type: body.voucherType, name, phone });
     if (!("request" in r)) return r.result === "not_found" ? bad("share_not_found", 404) : bad("voucher_unavailable", 409);
     const request = r.request;
     if (r.result === "converted") {
       const share = await getShare(shareId);
-      await alertVoucherRequested(shareId, share?.p.name ?? "", request);
+      await alertVoucherRequested(shareId, share?.p.name ?? "", request, funding?.feePercent);
     }
     const summary = await getFundingSummary(shareId, key);
     return NextResponse.json({ ok: true, voucher: summary?.voucher ?? { requestedAt: request.requestedAt, type: request.type, amount: request.amount } });

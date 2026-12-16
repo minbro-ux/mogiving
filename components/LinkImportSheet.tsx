@@ -8,7 +8,7 @@ import { clipboardImage, readImage } from "@/lib/image";
 import { createFunding } from "@/lib/mock";
 import type { Funding, Product } from "@/lib/types";
 import { AgeConsent } from "./AgeConsent";
-import { EMPTY_SHIPPING, FeeSummary, FormField, OptionSuggestField, OwnerNameField, PeriodPicker, PriceAccuracyNotice, PriceInput, PurposeFields, optionReady, SafetyNote, ShippingFields, inputClass, purposeDraft, purposeText, shippingStatus, toShipping } from "./FundingForm";
+import { EMPTY_SHIPPING, FeeSummary, FormField, OptionSuggestField, OwnerNameField, PeriodPicker, PriceAccuracyNotice, PriceInput, PurposeFields, optionReady, SafetyNote, ShippingFields, inputClass, purposeDraft, purposeText, shippingStatus, toShipping, useFreeFeeSlots } from "./FundingForm";
 import { BottomSheet, Button, ProductThumb } from "./ui";
 
 /** 링크 칸을 고친 뒤 상품명·옵션을 다시 불러오기까지 기다리는 시간 */
@@ -68,6 +68,7 @@ export function LinkImportSheet({
   onClose: () => void;
   onCreate: (f: Funding) => void;
 }) {
+  const freeSlots = useFreeFeeSlots();
   const [draft, setDraft] = useState<Product | null>(() => (link ? linkProduct(link) : null));
   const [url, setUrl] = useState(link?.url ?? "");
   const [nameLoading, setNameLoading] = useState(false);
@@ -156,10 +157,10 @@ export function LinkImportSheet({
         />
       </FormField>
 
-      <FormField label="선물 금액" hint={<span className="text-[12px] text-grey-500">선물 총액 = 선물 금액 + 수수료 {FEE_PERCENT}%</span>}>
+      <FormField label="선물 금액" hint={<span className="text-[12px] text-grey-500">선물 총액 = 선물 금액 {freeSlots > 0 ? "" : ` + 수수료 ${FEE_PERCENT}%`}</span>}>
         <PriceInput value={draft.price} onChange={(price) => set({ price })} />
         <PriceAccuracyNotice />
-        <FeeSummary basePrice={draft.price} />
+        <FeeSummary basePrice={draft.price} freeSlots={freeSlots} />
       </FormField>
 
       <FormField label="대표 사진" hint={<span className="text-[12px] text-grey-400">선택</span>}>

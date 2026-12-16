@@ -3,7 +3,8 @@ import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 import { getContributionSummary } from "./contributionStore";
 import { isClaimToken, nameKey, phoneDigits } from "./ownerClaim";
-import { FEE_PERCENT, goalWithFee, voucherAmount } from "./fee";
+import { FEE_PERCENT, goalWithFee, storedFeePercent, voucherAmount } from "./fee";
+import { FREE_FEE_SLOTS } from "./feePromo";
 import { isGiftStatus } from "./giftStatus";
 import { maxDeadline } from "./policy";
 import { type SharePayload, adminExtra, publicPayload } from "./share";
@@ -36,6 +37,10 @@ interface ShareStore {
   update(prev: ShortLink, payload: SharePayload, shipping?: ShippingAddress): Promise<boolean>;
   /** 새 id로 저장. id가 이미 있으면 false (호출 측에서 다른 id로 재시도) */
   insert(id: string, keyHash: string, payload: SharePayload, shipping: ShippingAddress | undefined, goal: number | null): Promise<boolean>;
+  /** 수수료 무료(payload.x.f = 0)로 저장된 선물 수. 자리 확인용이라 정해진 자리보다 하나 더 많은 데까지만 센다 */
+  countFreeFee(): Promise<number>;
+  /** 방금 만든 선물의 내용과 총액을 다시 쓴다 (선착순을 넘겨 기본 수수료로 되돌릴 때만) */
+  rewrite(id: string, payload: SharePayload, goal: number | null): Promise<void>;
   /** 공개 요약(payload 컬럼)만 읽는다 */
   get(id: string): Promise<SharePayload | null>;
   /** 주최자 비밀 key가 맞는지 */
@@ -113,6 +118,15 @@ function supabaseStore(url: string, serviceKey: string): ShareStore {
       if (!res.ok) throw new Error(`supabase insert ${res.status}`);
       return true;
     },
+    async countFreeFee() {
+      const res = await call(`?payload->x->>f=eq.0&select=id&limit=${FREE_FEE_SLOTS + 1}`, { method: "GET" });
+      if (!res.ok) throw new Error(`supabase countFreeFee ${res.status}`);
+      return ((await res.json()) as unknown[]).length;
+    },
+    async rewrite(id, payload, goal) {
+      const res = await call(`?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ payload, goal }) });
+      if (!res.ok) throw new Error(`supabase rewrite ${res.status}`);
+    },
     async get(id) {
       const res = await call(`?id=eq.${encodeURIComponent(id)}&select=payload`, { method: "GET" });
       if (!res.ok) throw new Error(`supabase get ${res.status}`);
@@ -173,14 +187,15 @@ function supabaseStore(url: string, serviceKey: string): ShareStore {
       return r?.delivery_requested_at ? { requestedAt: Date.parse(r.delivery_requested_at), shipping: r.shipping } : null;
     },
     async convertVoucher(id, request) {
+      const feePercent = storedFeePercent((await this.get(id))?.x?.f);
       // 행 잠금 아래에서 상태 확인과 신청 기록을 함께 한다 (차액 결제와 엇갈리지 않음)
-      const res = await rpc("mogiving_convert_voucher", { p_share_id: id, p_fee_percent: FEE_PERCENT, p_request: request });
+      const res = await rpc("mogiving_convert_voucher", { p_share_id: id, p_fee_percent: feePercent, p_request: request });
       // 404 PGRST202: 함수 없음 → 마이그레이션(20261121000000_mogiving_gift_voucher_model.sql) 미적용
       if (!res.ok) throw new Error(`supabase rpc mogiving_convert_voucher ${res.status}`);
       const r = (await res.json()) as { result?: string; request?: VoucherRequest };
       if (r.result === "converted" && r.request) {
         // 마이그레이션(20261205000000) 적용 전의 DB 함수는 원 단위로 내림해 저장한다 → 1,000원 단위 금액으로 바로잡는다
-        const amount = voucherAmount(r.request.collected);
+        const amount = voucherAmount(r.request.collected, feePercent);
         if (r.request.amount === amount) return { result: "converted", request: r.request };
         const fixed = { ...r.request, amount };
         const up = await call(`?id=eq.${encodeURIComponent(id)}`, {
@@ -260,6 +275,15 @@ function fileStore(): ShareStore {
       await save(store);
       return true;
     },
+    async countFreeFee() {
+      return Object.values(await load()).filter((e) => e.payload.x?.f === 0).length;
+    },
+    async rewrite(id, payload) {
+      const store = await load();
+      if (!store[id]) return;
+      store[id] = { ...store[id], payload };
+      await save(store);
+    },
     async get(id) {
       return (await load())[id]?.payload ?? null;
     },
@@ -298,8 +322,9 @@ function fileStore(): ShareStore {
       if (e.voucher) return { result: "already", request: e.voucher };
       const goal = e.payload.x?.g || e.payload.p.price;
       const collected = (await getContributionSummary(id))?.collected ?? 0;
-      if (e.deliveryRequestedAt || voucherAmount(collected) <= 0 || collected >= goal || e.payload.d > Date.now()) return { result: "unavailable" };
-      const voucher: VoucherRequest = { ...request, amount: voucherAmount(collected), collected, requestedAt: Date.now() };
+      const amount = voucherAmount(collected, storedFeePercent(e.payload.x?.f));
+      if (e.deliveryRequestedAt || amount <= 0 || collected >= goal || e.payload.d > Date.now()) return { result: "unavailable" };
+      const voucher: VoucherRequest = { ...request, amount, collected, requestedAt: Date.now() };
       store[id] = { ...e, voucher, updatedAt: Date.now() };
       await save(store);
       return { result: "converted", request: voucher };
@@ -341,14 +366,23 @@ function exclusive<T>(fn: () => Promise<T>): Promise<T> {
 /**
  * 공동 선물 요약을 저장하고 짧은 id를 돌려준다.
  * prev(id + 비밀 key)가 맞으면 같은 id의 내용(완성도 등)만 갱신해 링크가 바뀌지 않게 한다.
+ * 새 링크는 선착순 수수료 무료 자리가 남아 있으면 무료로 만든다 (allowFreeFee가 false면 기본 수수료).
  */
-export function saveShare(payload: SharePayload, prev?: ShortLink, shipping?: ShippingAddress): Promise<ShortLink & { created?: true }> {
+export function saveShare(
+  payload: SharePayload,
+  prev?: ShortLink,
+  shipping?: ShippingAddress,
+  allowFreeFee = true,
+): Promise<ShortLink & { created?: true; feePercent: number; goal: number }> {
   // payload 컬럼에는 공개 필드 + 운영자 전용 정보(x)만 (그 밖에 클라이언트가 끼워 넣은 값은 화이트리스트로 걸러짐).
   // x는 읽을 때 publicPayload에서 다시 빠지므로 공유 화면에는 나가지 않는다
   // 목표 금액은 클라이언트가 보낸 값을 믿지 않고 서버에서 선물 원가로 다시 계산한다
-  const goal = goalWithFee(Math.round(payload.p.price));
-  const pub: SharePayload = { ...publicPayload(payload), x: { ...(adminExtra(payload) ?? { a: 0 }), g: goal } };
-  const goalColumn = goal > 0 && goal <= MAX_GOAL_COLUMN ? goal : null;
+  const price = Math.round(payload.p.price);
+  const withFee = (feePercent: number) => {
+    const goal = goalWithFee(price, feePercent);
+    const pub: SharePayload = { ...publicPayload(payload), x: { ...(adminExtra(payload) ?? { a: 0 }), g: goal, ...(feePercent === 0 ? { f: 0 as const } : {}) } };
+    return { pub, goal, feePercent, goalColumn: goal > 0 && goal <= MAX_GOAL_COLUMN ? goal : null };
+  };
   return exclusive(async () => {
     // 갱신은 완성도 등 요약만 바꾼다. goal 컬럼은 개설 시 정한 값을 유지한다
     if (prev && SHORT_ID_RE.test(prev.id)) {
@@ -356,17 +390,42 @@ export function saveShare(payload: SharePayload, prev?: ShortLink, shipping?: Sh
       const keepShipping = shipping && (await store.getDelivery(prev.id));
       // 마감일은 만들 때 정한 값을 유지한다. 바꿀 수 있으면 수령 방식 선택 시점을 마음대로 미룰 수 있다
       const stored = await store.get(prev.id);
-      if (await store.update(prev, stored ? { ...pub, d: stored.d } : pub, keepShipping ? undefined : shipping)) return { id: prev.id, key: prev.key };
+      // 수수료도 만들 때 정한 값을 유지한다
+      const { pub, goal, feePercent } = withFee(storedFeePercent(stored?.x?.f));
+      if (await store.update(prev, stored ? { ...pub, d: stored.d } : pub, keepShipping ? undefined : shipping)) return { id: prev.id, key: prev.key, feePercent, goal };
     }
     // 마감일이 멀수록 수령 방식 선택이 늦어지므로 만들 때 상한을 넘지 못하게 한다
-    const created: SharePayload = { ...pub, d: Math.min(pub.d, maxDeadline()) };
+    const d = Math.min(payload.d, maxDeadline());
+    const free = allowFreeFee && price > 0 && (await freeFeeSlotsLeft()) > 0;
+    const made = withFee(free ? 0 : FEE_PERCENT);
     const key = randomCode(24);
     for (let attempt = 0; attempt < 5; attempt++) {
       const id = randomCode(ID_LENGTH);
-      if (await store.insert(id, hashKey(key), created, shipping, goalColumn)) return { id, key, created: true as const };
+      if (!(await store.insert(id, hashKey(key), { ...made.pub, d }, shipping, made.goalColumn))) continue;
+      // 여러 서버에서 동시에 만들면 남은 자리보다 많이 저장될 수 있다. 저장한 뒤 다시 세어 넘었으면 기본 수수료로 되돌린다.
+      // 먼저 저장하고 세기 때문에 정해진 자리를 넘는 일은 없다 (동시에 되돌려 자리가 남으면 다음 사람이 받는다)
+      // 방금 저장한 것도 안 잡히면(0) 세기가 잘못된 것이므로 무료가 끝없이 나가지 않게 되돌린다
+      const used = free ? await store.countFreeFee().catch(() => Infinity) : 1;
+      if (used < 1 || used > FREE_FEE_SLOTS) {
+        const normal = withFee(FEE_PERCENT);
+        await store.rewrite(id, { ...normal.pub, d }, normal.goalColumn);
+        return { id, key, created: true as const, feePercent: normal.feePercent, goal: normal.goal };
+      }
+      return { id, key, created: true as const, feePercent: made.feePercent, goal: made.goal };
     }
     throw new Error("could not allocate short id");
   });
+}
+
+/** 남은 선착순 수수료 무료 자리. 확인하지 못하면 0 (기본 수수료로 만든다) */
+export async function freeFeeSlotsLeft(): Promise<number> {
+  if (FREE_FEE_SLOTS <= 0) return 0;
+  try {
+    return Math.max(0, FREE_FEE_SLOTS - (await store.countFreeFee()));
+  } catch (e) {
+    console.error("[shareStore] 수수료 무료 자리 확인 실패", { error: e instanceof Error ? e.message : String(e) });
+    return 0;
+  }
 }
 
 /** 공개 요약만 돌려준다. 배송지는 절대 포함되지 않는다 */

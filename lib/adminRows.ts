@@ -14,6 +14,8 @@ export type AdminView = {
   productUrl?: string;
   option: string;
   goal: number;
+  /** 선착순 수수료 무료로 만든 선물 */
+  feeFree: boolean;
   raised: number;
   rate: number;
   /** 적립 금액이 실제 값이 아니라 완성도로 추정한 값인지 (운영자 정보 저장 이전에 만든 선물) */
@@ -48,6 +50,7 @@ export function toAdminView(r: AdminShareRow): AdminView {
     productUrl: x?.u,
     option: p.p.opt ?? "",
     goal,
+    feeFree: x?.f === 0,
     raised,
     rate: goal > 0 ? Math.floor((raised / goal) * 100) : 0,
     estimated: !x,

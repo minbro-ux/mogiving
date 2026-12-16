@@ -1,3 +1,4 @@
+import { goalWithFee } from "./fee";
 import { percent } from "./format";
 import { PRODUCTS, createFunding, sumAmount } from "./mock";
 import { type ContributionSummary, participantsFromSummary, phaseFromStatus } from "./contribute";
@@ -28,9 +29,10 @@ export type SharePayload = {
   p: Pick<Product, "id" | "brand" | "name" | "price" | "emoji" | "bg" | "category" | "mall"> & { img?: string; opt?: string };
   /**
    * 운영자(관리자 페이지) 전용 정보. 저장소에만 보관하고 publicPayload에서 걸러지므로 공유 화면·OG에는 나가지 않는다
-   * u: 원본 상품 링크, g: 목표 금액, a: 현재 모인 금액
+   * u: 원본 상품 링크, g: 목표 금액, a: 현재 모인 금액,
+   * f: 0이면 선착순 수수료 무료 선물 (서버가 정한다. 클라이언트가 보낸 값은 adminExtra에서 버려진다)
    */
-  x?: { u?: string; g: number; a: number };
+  x?: { u?: string; g: number; a: number; f?: 0 };
 };
 
 const toBase64Url = (s: string) => {
@@ -149,11 +151,14 @@ export type ShortLink = { id: string; key: string | null };
 
 export const shortShareUrl = (id: string) => new URL(`/f/${id}`, linkOrigin()).toString();
 
+/** feePercent·goal: 서버가 정한 수수료와 선물 총액 (선착순 무료면 0%). created: 이번에 새로 만든 링크인지 */
+export type RegisteredLink = ShortLink & { feePercent?: number; goal?: number; created?: boolean };
+
 /**
  * 짧은 공유 링크 발급. prev의 비밀 key가 있으면 같은 id에 최신 완성도만 갱신해 링크가 그대로 유지된다.
  * 실패하면 null (호출하는 쪽에서 긴 링크로 대체)
  */
-export async function registerShortLink(f: Funding, prev?: ShortLink | null): Promise<ShortLink | null> {
+export async function registerShortLink(f: Funding, prev?: ShortLink | null): Promise<RegisteredLink | null> {
   try {
     const res = await fetch("/api/share", {
       method: "POST",
@@ -162,10 +167,15 @@ export async function registerShortLink(f: Funding, prev?: ShortLink | null): Pr
       body: JSON.stringify({ payload: toStoredPayload(f), shipping: f.shipping, prev: prev?.key ? prev : undefined }),
     });
     if (!res.ok) return null;
-    const v = (await res.json()) as { id?: unknown; key?: unknown };
+    const v = (await res.json()) as { id?: unknown; key?: unknown; feePercent?: unknown; goal?: unknown; created?: unknown };
     if (typeof v.id !== "string" || typeof v.key !== "string") return null;
     rememberOwnerKey(v.id, v.key);
-    return { id: v.id, key: v.key };
+    return {
+      id: v.id,
+      key: v.key,
+      ...(typeof v.feePercent === "number" && typeof v.goal === "number" && v.goal > 0 ? { feePercent: v.feePercent, goal: v.goal } : {}),
+      created: v.created === true,
+    };
   } catch {
     return null;
   }
@@ -209,10 +219,10 @@ export function fundingFromShare(s: SharePayload, summary?: ContributionSummary 
   const product: Product = { ...(curated ?? { ...rest, imageUrl: img }), option: opt };
   const base = createFunding(product, { title: s.t, message: s.m, purpose: s.k, ownerName: s.o });
   if (summary) {
-    const goal = summary.goal && summary.goal > 0 ? summary.goal : base.goal;
+    const goal = summary.goal && summary.goal > 0 ? summary.goal : goalWithFee(product.price, summary.feePercent);
     const participants = participantsFromSummary(summary);
     const status = summary.status ?? giftStatusOf({ collected: summary.collected, goal, deadline: s.d });
-    return { ...base, id: s.id, goal, deadline: s.d, participants, ...phaseFromStatus(status, summary, product, participants) };
+    return { ...base, id: s.id, goal, feePercent: summary.feePercent, deadline: s.d, participants, ...phaseFromStatus(status, summary, product, participants) };
   }
   return {
     ...base,
