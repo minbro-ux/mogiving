@@ -18,7 +18,7 @@ export function GiftNotice({ className = "" }: { className?: string }) {
         <li className="flex gap-2">
           <span className="font-display text-[11px] font-black text-ink">02</span>
           <span>
-            <b className="text-ink">기간 안에 다 못 모이면</b> 받는 사람이 나머지를 보태 선물을 받거나, 모인 금액만큼 기프티콘(모바일 교환권)으로 전환해 받을 수 있어요.
+            <b className="text-ink">기간 안에 다 못 모이면</b> 받는 사람이 나머지를 보태 선물을 받거나, 모인 금액에서 수수료를 뺀 만큼 기프티콘(모바일 교환권)으로 전환해 받을 수 있어요.
           </span>
         </li>
         <li className="flex gap-2">

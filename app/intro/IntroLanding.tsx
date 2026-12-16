@@ -163,9 +163,9 @@ function Hero() {
           친구들이 <Mark>한 조각씩</Mark>.
         </h1>
         <p className="mt-4 text-[16px] leading-[1.6] text-grey-600">
-          10초 만에 위시리스트 만들고 링크만 뿌리면 끝.
+          위시리스트 만들고 단톡방에 링크만 올려요.
           <br />
-          애매한 선물 여러 개 대신, <b className="text-ink">진짜 갖고 싶던 선물 하나</b>.
+          애매한 선물 여러 개 대신 <b className="text-ink">진짜 갖고 싶던 선물 하나</b>를 받게 돼요.
         </p>
       </Reveal>
 
@@ -185,7 +185,13 @@ function Hero() {
 /* 2. 공감 & Before vs After                                            */
 /* ------------------------------------------------------------------ */
 
-const ROOMS = ["반 단톡", "동아리 단톡", "학원·알바 단톡", "SNS 친구"];
+/** 단톡방마다 따로 골랐을 때 받는 선물 예시. 핸드크림이 겹치는 건 의도한 것 */
+const SEPARATE_GIFTS = [
+  { room: "반 단톡", emoji: "🧴", gift: "핸드크림" },
+  { room: "동아리 단톡", emoji: "☕", gift: "커피 기프티콘" },
+  { room: "학원·알바 단톡", emoji: "🧴", gift: "또 핸드크림" },
+  { room: "SNS 친구", emoji: "🧦", gift: "캐릭터 양말" },
+];
 
 function Compare() {
   return (
@@ -199,7 +205,7 @@ function Compare() {
           <br />
           여러 개 받을까?
         </SectionTitle>
-        <p className="mt-3 text-[15.5px] leading-[1.65] text-grey-600">단톡방마다 따로따로 선물을 고르니까요.</p>
+        <p className="mt-3 text-[15.5px] leading-[1.65] text-grey-600">단톡방마다 따로 고르니까요. 내가 뭘 갖고 싶은지도 모른 채로요.</p>
       </Reveal>
 
       <Reveal className="mt-8">
@@ -209,18 +215,18 @@ function Compare() {
             <span className="text-[15px] font-bold text-grey-800">따로 받을 때</span>
           </div>
           <ul className="mt-4 space-y-2">
-            {ROOMS.map((room) => (
+            {SEPARATE_GIFTS.map(({ room, emoji, gift }) => (
               <li key={room} className="flex items-center justify-between rounded-xl bg-white px-3.5 py-3">
                 <p className="text-[14px] font-semibold text-grey-800">{room}</p>
                 <div className="flex items-center gap-1.5">
-                  <span className="text-[18px] grayscale">🎁</span>
-                  <span className="text-[14px] font-bold text-grey-500">애매한 선물 1개</span>
+                  <span className="text-[18px] grayscale">{emoji}</span>
+                  <span className="text-[14px] font-bold text-grey-500">{gift}</span>
                 </div>
               </li>
             ))}
           </ul>
           <p className="mt-4 rounded-xl bg-grey-100 px-4 py-3 text-center text-[14.5px] font-semibold text-grey-600">
-            결국 <b className="text-grey-800">비슷비슷한 선물 4개</b>
+            다 고마운데, <b className="text-grey-800">갖고 싶던 에어팟은 없어요</b>
           </p>
         </div>
       </Reveal>
@@ -240,7 +246,7 @@ function Compare() {
           </div>
 
           <div className="relative mt-5 flex flex-wrap justify-center gap-1.5">
-            {ROOMS.map((room) => (
+            {SEPARATE_GIFTS.map(({ room }) => (
               <span key={room} className="rounded-full bg-white/10 px-3 py-1 text-[12.5px] font-semibold">
                 {room}
               </span>
@@ -249,7 +255,7 @@ function Compare() {
           <div className="relative my-3 flex flex-col items-center">
             <span aria-hidden className="h-5 w-px bg-white/40" />
             <span className="flex items-center gap-1.5 rounded-full bg-point px-3.5 py-1.5 text-[13px] font-extrabold text-on-point">
-              <Link2 size={14} strokeWidth={2.6} /> 링크 하나로 한 팀
+              <Link2 size={14} strokeWidth={2.6} /> 다 같이 한 선물에
             </span>
             <span aria-hidden className="h-5 w-px bg-white/40" />
           </div>
@@ -276,13 +282,13 @@ function Compare() {
 const POINTS = [
   {
     icon: Link2,
-    title: "링크 하나면 다 같이",
-    body: "단톡방마다 따로 말할 필요 없어요. 링크 하나만 공유하면 서로 모르는 친구들도 한 선물을 같이 채워요.",
+    title: "단톡방이 달라도 같이",
+    body: "반 친구도 동아리 친구도 같은 링크로 들어와서 한 선물을 채워요. 따로 모여서 정할 필요가 없어요.",
   },
   {
     icon: Wallet,
-    title: "주는 사람은 부담 제로",
-    body: `앱 설치·가입 없이 ${shortWon(MIN_AMOUNT)}부터, 한 번에 최대 ${shortWon(MAX_GIFT_AMOUNT)}까지. 누가 얼마 보냈는지는 받는 사람만 봐요.`,
+    title: "주는 사람은 부담 없이",
+    body: `앱 설치나 가입 없이 ${shortWon(MIN_AMOUNT)}부터 보탤 수 있어요. 한 번에 최대 ${shortWon(MAX_GIFT_AMOUNT)}까지고, 누가 얼마 보냈는지 친구들끼리는 안 보여요.`,
     chips: ["1만 원", "3만 원", "5만 원"],
   },
   {
@@ -324,7 +330,6 @@ function Solution() {
                       {c}
                     </span>
                   ))}
-                  <span className="rounded-full bg-ink px-3 py-1 text-[13px] font-bold text-point">30초</span>
                 </div>
               )}
             </div>
@@ -340,9 +345,9 @@ function Solution() {
 /* ------------------------------------------------------------------ */
 
 const STEPS = [
-  { icon: Sparkles, tag: "10 SEC", title: "위시리스트 만들기", sub: "갖고 싶은 선물 고르고, 이름이랑 날짜만 쓰면 내 링크 완성" },
-  { icon: Send, tag: "SHARE", title: "링크 공유하기", sub: "반 단톡, 동아리방, 인스타 스토리에 링크 하나만" },
-  { icon: Gift, tag: "PIECE", title: "친구들의 조각 선물", sub: "친구는 계좌송금으로 한 조각씩. 입금이 확인되면 조각이 채워져요" },
+  { icon: Sparkles, tag: "10 SEC", title: "위시리스트 만들기", sub: "갖고 싶은 선물 고르고 이름이랑 날짜만 쓰면 내 링크가 나와요" },
+  { icon: Send, tag: "SHARE", title: "링크 공유하기", sub: "반 단톡, 동아리 단톡, 인스타 스토리에 올려요" },
+  { icon: Gift, tag: "PIECE", title: "친구들이 조각 채우기", sub: "친구가 계좌로 송금하고, 입금이 확인되면 조각이 채워져요" },
 ];
 
 function HowTo() {
@@ -350,7 +355,7 @@ function HowTo() {
     <section className="bg-white px-6 py-16">
       <Reveal>
         <Eyebrow>How It Works</Eyebrow>
-        <SectionTitle>딱 3단계면 끝</SectionTitle>
+        <SectionTitle>이렇게 3단계예요</SectionTitle>
       </Reveal>
 
       <ol className="relative mt-8">
@@ -413,9 +418,9 @@ function Stories() {
       <Reveal className="px-6">
         <Eyebrow dark>Use Cases</Eyebrow>
         <SectionTitle dark>
-          흩어지던 축하가
+          이런 날에
           <br />
-          <span className="text-point">진짜 선물 하나로</span>
+          <span className="text-point">모기빙 해요</span>
         </SectionTitle>
         <div className="mt-5 flex flex-wrap gap-2">
           {TAGS.map((t) => (
