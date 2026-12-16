@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, BadgeCheck, Lock, MapPin, PackageCheck } from "lucide-react";
 import { FEE_PERCENT, feeAmount, goalWithFee } from "@/lib/fee";
-import { FREE_FEE_SLOTS, fetchFreeFeeSlots } from "@/lib/feePromo";
+import { FREE_FEE_SLOTS, INSTAGRAM_ID, fetchFreeFeeSlots } from "@/lib/feePromo";
 import { won } from "@/lib/format";
 import { FUNDING_PERIOD_DAYS } from "@/lib/policy";
 import { DEFAULT_PURPOSE, FUNDING_PURPOSES, type FundingPurpose, MESSAGE_MAX, TITLE_MAX, presetTitle, purposePreset } from "@/lib/purpose";
@@ -89,7 +89,7 @@ export function PriceAccuracyNotice() {
   );
 }
 
-/** 시트가 열릴 때 선착순 수수료 무료 자리를 확인한다. 확인 전·실패 시 0 (평소 수수료로 안내) */
+/** 시트가 열릴 때 선착순 수수료 무료 자리를 확인한다. 확인 전·실패 시 0 (행사 안내를 숨긴다) */
 export function useFreeFeeSlots() {
   const [slots, setSlots] = useState(0);
   useEffect(() => {
@@ -105,7 +105,6 @@ export function useFreeFeeSlots() {
 /** 선물 금액 + 플랫폼 수수료 = 최종 목표 금액. 입력한 금액에 맞춰 바로 다시 계산한다 */
 export function FeeSummary({ basePrice, freeSlots = 0 }: { basePrice: number; /** 남은 선착순 수수료 무료 자리 */ freeSlots?: number }) {
   if (basePrice <= 0) return null;
-  const free = freeSlots > 0;
   return (
     <div className="mt-3 rounded-2xl bg-point-soft p-4 text-[14px]">
       <dl className="space-y-2">
@@ -115,31 +114,19 @@ export function FeeSummary({ basePrice, freeSlots = 0 }: { basePrice: number; /*
         </div>
         <div className="flex justify-between text-grey-600">
           <dt>플랫폼 수수료 {FEE_PERCENT}%</dt>
-          <dd className="font-semibold text-grey-900">
-            {free ? (
-              <>
-                <s className="mr-1.5 font-medium text-grey-500">{won(feeAmount(basePrice))}</s>
-                무료
-              </>
-            ) : (
-              <>+ {won(feeAmount(basePrice))}</>
-            )}
-          </dd>
+          <dd className="font-semibold text-grey-900">+ {won(feeAmount(basePrice))}</dd>
         </div>
         <div className="flex items-baseline justify-between border-t border-grey-200 pt-2">
           <dt className="font-bold text-grey-900">선물 총액</dt>
-          <dd className="text-[18px] font-bold text-ink">{won(goalWithFee(basePrice, free ? 0 : undefined))}</dd>
+          <dd className="text-[18px] font-bold text-ink">{won(goalWithFee(basePrice))}</dd>
         </div>
       </dl>
-      {free ? (
-        <p className="mt-2.5 text-[12px] leading-relaxed text-grey-600">
-          <b className="text-ink">선착순 {FREE_FEE_SLOTS}명 수수료 무료, 지금 {freeSlots}자리 남았어요.</b> 링크를 만드는 순서대로 적용되고, 그 사이 마감되면 수수료 {FEE_PERCENT}%가 더해져요.
+      <p className="mt-2.5 text-[12px] leading-relaxed text-grey-600">안전한 선물 전달을 위한 운영 수수료 {FEE_PERCENT}%가 포함된 금액으로 위시리스트가 만들어져요.</p>
+      <p className="mt-1 text-[12px] text-grey-500">선물 총액은 100원 단위로 올림돼요.</p>
+      {freeSlots > 0 && (
+        <p className="mt-3 border-t border-grey-200 pt-3 text-[13px] leading-relaxed text-grey-700">
+          <b className="text-ink">선착순 {FREE_FEE_SLOTS}명은 수수료 무료, {freeSlots}자리 남았어요.</b> 링크를 만든 뒤 모기빙 인스타{INSTAGRAM_ID && ` @${INSTAGRAM_ID}`} DM으로 보내 주시면 확인하고 수수료를 빼 드려요.
         </p>
-      ) : (
-        <>
-          <p className="mt-2.5 text-[12px] leading-relaxed text-grey-600">안전한 선물 전달을 위한 운영 수수료 {FEE_PERCENT}%가 포함된 금액으로 위시리스트가 만들어져요.</p>
-          <p className="mt-1 text-[12px] text-grey-500">선물 총액은 100원 단위로 올림돼요.</p>
-        </>
       )}
     </div>
   );

@@ -116,13 +116,13 @@ export function voucherRequestedMessage(a: { shareId: string; productName: strin
 }
 
 /** 🎁 새 위시리스트(공동 선물 링크) 생성 */
-export function giftCreatedMessage(a: { shareId: string; ownerName: string; productName: string; goal: number; deadline: number; productUrl?: string; feeFree?: boolean }) {
+export function giftCreatedMessage(a: { shareId: string; ownerName: string; productName: string; goal: number; deadline: number; productUrl?: string }) {
   const until = new Date(a.deadline).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
   return [
     "[🎁 새 위시리스트 생성]",
     `받는 사람: ${a.ownerName}`,
     `선물 상품: ${a.productName}`,
-    `목표 금액: ${won(a.goal)}${a.feeFree ? " (선착순 수수료 무료)" : ""}`,
+    `목표 금액: ${won(a.goal)}`,
     `마감일: ${until} (KST)`,
     ...(a.productUrl ? [`원본 상품 링크: ${a.productUrl}`] : []),
     `바로 확인: ${giftUrl(a.shareId)}`,

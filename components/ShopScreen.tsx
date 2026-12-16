@@ -325,7 +325,7 @@ function QuickCreateSheet({ item, onClose, onCreate }: { item: CuratedItem | nul
   if (!item) return null;
   // 고른 옵션의 가격·사진·이름이 반영된 상품. 옵션을 바꾸면 가격·선물 총액·조각 수·상품명이 바로 바뀐다
   const p = curatedProduct(item, optionId);
-  const pieces = curatedPieces(p.price, p.pieceUnit ?? item.pieceUnit, freeSlots > 0 ? 0 : undefined);
+  const pieces = curatedPieces(p.price, p.pieceUnit ?? item.pieceUnit);
   const priceVaries = curatedPriceRange(item).varies;
   const name = ownerName.trim();
   const validDate = !!range && date >= range.min && date <= range.max;

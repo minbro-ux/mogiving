@@ -151,8 +151,8 @@ export type ShortLink = { id: string; key: string | null };
 
 export const shortShareUrl = (id: string) => new URL(`/f/${id}`, linkOrigin()).toString();
 
-/** feePercent·goal: 서버가 정한 수수료와 선물 총액 (선착순 무료면 0%). created: 이번에 새로 만든 링크인지 */
-export type RegisteredLink = ShortLink & { feePercent?: number; goal?: number; created?: boolean };
+/** feePercent·goal: 서버가 정한 수수료와 선물 총액 (선착순 무료면 0%) */
+export type RegisteredLink = ShortLink & { feePercent?: number; goal?: number };
 
 /**
  * 짧은 공유 링크 발급. prev의 비밀 key가 있으면 같은 id에 최신 완성도만 갱신해 링크가 그대로 유지된다.
@@ -167,14 +167,13 @@ export async function registerShortLink(f: Funding, prev?: ShortLink | null): Pr
       body: JSON.stringify({ payload: toStoredPayload(f), shipping: f.shipping, prev: prev?.key ? prev : undefined }),
     });
     if (!res.ok) return null;
-    const v = (await res.json()) as { id?: unknown; key?: unknown; feePercent?: unknown; goal?: unknown; created?: unknown };
+    const v = (await res.json()) as { id?: unknown; key?: unknown; feePercent?: unknown; goal?: unknown };
     if (typeof v.id !== "string" || typeof v.key !== "string") return null;
     rememberOwnerKey(v.id, v.key);
     return {
       id: v.id,
       key: v.key,
       ...(typeof v.feePercent === "number" && typeof v.goal === "number" && v.goal > 0 ? { feePercent: v.feePercent, goal: v.goal } : {}),
-      created: v.created === true,
     };
   } catch {
     return null;

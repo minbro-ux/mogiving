@@ -11,7 +11,7 @@ export const goalWithFee = (basePrice: number, feePercent = FEE_PERCENT) => {
   return feePercent > 0 ? Math.ceil((basePrice * (100 + feePercent)) / 10_000) * 100 : basePrice;
 };
 
-/** 선물에 저장된 수수료(payload.x.f). 0으로 저장된 선착순 무료 선물만 0%, 나머지는 모두 기본 수수료 */
+/** 선물에 저장된 수수료(payload.x.f). 0으로 저장된 선착순 무료(DM 인증) 선물만 0%, 나머지는 모두 기본 수수료 */
 export const storedFeePercent = (f: unknown) => (f === 0 ? 0 : FEE_PERCENT);
 
 /** 화면에 보여줄 수수료. 올림분을 포함해 '선물 금액 + 수수료 = 목표 금액'이 항상 맞게 한다 */

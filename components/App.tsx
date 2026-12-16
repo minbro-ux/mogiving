@@ -13,7 +13,6 @@ import { recallUploadedImage, rememberUploadedImage, uploadImage } from "@/lib/i
 import { type OwnerClaimInput, applySummary, claimOwnerView, fetchContributionSummary, recallMyContributions, requestDelivery, requestVoucher } from "@/lib/contribute";
 import type { PendingTopup } from "@/lib/contributionStore";
 import { type DepositPrepareResult, type DepositTicket, type MyPendingDeposit, type MyRefund, myPendingOrderIds, prepareDeposit, prepareTopupDeposit, recallMyDeposits, rememberMyDeposit, settleMyDeposits, submitDeposit } from "@/lib/deposit";
-import { FREE_FEE_SLOTS, shownFreeFeeSlots } from "@/lib/feePromo";
 import type { VoucherType } from "@/lib/policy";
 import { type RegisteredLink, type ShortLink, fundingShareUrl, recallOwnerKey, registerShortLink, rememberOwnerKey, shareFunding, shortShareUrl, toStoredPayload } from "@/lib/share";
 import type { Funding, Phase, Resolution, ShippingAddress } from "@/lib/types";
@@ -101,13 +100,12 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataImage, imageUploadPending]);
 
-  /** 발급된 링크와 함께 서버가 정한 수수료·선물 총액을 화면에 반영한다 (선착순 무료 여부는 링크를 만들 때 정해진다) */
+  /** 발급된 링크와 함께 서버가 정한 수수료·선물 총액을 화면에 반영한다 (운영자가 DM 인증을 확인하면 무료로 바뀐다) */
   const applyLink = (fundingId: string, r: RegisteredLink) => {
     setShortLink({ id: r.id, key: r.key, fundingId });
     const { feePercent, goal } = r;
     if (feePercent === undefined || goal === undefined) return;
     setFunding((f) => (f && f.id === fundingId && (f.goal !== goal || f.feePercent !== feePercent) ? { ...f, goal, feePercent } : f));
-    if (r.created && feePercent > 0 && shownFreeFeeSlots() > 0) showToast(`선착순 ${FREE_FEE_SLOTS}명이 방금 마감돼 수수료 ${feePercent}%가 포함됐어요`);
   };
 
   // 공유 버튼을 누르는 순간 바로 공유 시트를 띄울 수 있게, 선물이 열리거나 완성도가 바뀔 때 미리 발급·갱신해 둔다

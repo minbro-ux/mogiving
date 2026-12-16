@@ -4,6 +4,7 @@ import { kstDateTime, toAdminView } from "@/lib/adminRows";
 import { won } from "@/lib/format";
 import { gs25PiecesText, splitVoucher, voucherSplitShort } from "@/lib/voucherSplit";
 import { type DepositAdminRow, type DepositStatus, type RefundAttention, listDepositOrders, listRefundAttention } from "@/lib/paymentStore";
+import { FREE_FEE_SLOTS } from "@/lib/feePromo";
 import { listSharesForAdmin } from "@/lib/shareStore";
 import { CopyButton } from "./CopyButton";
 
@@ -76,6 +77,7 @@ export default async function AdminPage({ searchParams }: Props) {
       {loadError && <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">저장소에서 목록을 불러오지 못했어요. 잠시 후 새로고침해 주세요.</p>}
 
       <NoticeBar notice={searchParams.notice} amount={searchParams.amount} />
+      {!loadError && <FreeFeePanel rows={rows.filter((r) => r.feeFree)} />}
       {depositLoadError ? (
         <p className="mb-4 rounded-lg bg-red-50 p-3 text-sm font-semibold text-red-700">입금 확인 목록을 불러오지 못했어요. Supabase에 마이그레이션 20261130000000_mogiving_bank_transfer.sql이 적용됐는지 확인해 주세요.</p>
       ) : (
@@ -204,6 +206,14 @@ const NOTICE_TEXT: Record<string, { tone: "ok" | "warn"; text: string }> = {
   refunded: { tone: "ok", text: "반환 완료로 표시했어요." },
   voucher_sent: { tone: "ok", text: "모바일 상품권을 발송 완료로 표시했어요." },
   voucher_missing: { tone: "warn", text: "상품권 전환 신청을 찾지 못했어요." },
+  free_fee_applied: { tone: "ok", text: "수수료 무료를 적용했어요. 아래 목록에서 맞는 선물인지 확인해 주세요." },
+  free_fee_canceled: { tone: "ok", text: "수수료 무료를 취소했어요. 다시 5%가 포함돼요." },
+  free_fee_already: { tone: "warn", text: "이미 처리된 선물이에요. 바뀐 것은 없어요." },
+  free_fee_full: { tone: "warn", text: "무료 자리가 다 찼어요. 이 선물은 5% 그대로예요." },
+  free_fee_closed: { tone: "warn", text: "바꿀 수 없는 선물이에요. 기간이 끝났거나, 이미 선물 금액만큼 모였어요." },
+  free_fee_not_found: { tone: "warn", text: "이 링크의 선물을 찾지 못했어요." },
+  free_fee_bad_link: { tone: "warn", text: "선물 링크가 아니에요. https://www.mogiving.app/f/… 모양의 링크를 붙여넣어 주세요." },
+  free_fee_error: { tone: "warn", text: "처리하지 못했어요. 아래 무료 목록과 선물 총액을 확인한 뒤 다시 시도해 주세요." },
   order_closed: { tone: "warn", text: "이미 처리(확인·취소)된 요청이에요." },
   order_not_found: { tone: "warn", text: "송금 요청을 찾지 못했어요." },
   bad_request: { tone: "warn", text: "요청이 올바르지 않아요." },
@@ -225,6 +235,51 @@ function NoticeBar({ notice, amount }: { notice?: string; amount?: string }) {
       {n.text}
       {notice === "confirmed_refund" && amount && Number(amount) > 0 && ` (반환할 금액 ${won(Number(amount))})`}
     </p>
+  );
+}
+
+/** 선착순 수수료 무료: 인스타 DM으로 받은 링크를 붙여넣어 그 선물만 무료로 바꾼다 */
+function FreeFeePanel({ rows }: { rows: ReturnType<typeof toAdminView>[] }) {
+  const left = Math.max(0, FREE_FEE_SLOTS - rows.length);
+  return (
+    <section className="mb-5 rounded-xl border border-gray-200 bg-white p-4 text-sm">
+      <h2 className="text-base font-bold">
+        수수료 무료 (인스타 DM 인증){" "}
+        <span className="text-yellow-700">
+          {rows.length}/{FREE_FEE_SLOTS}명
+        </span>
+      </h2>
+      {left > 0 ? (
+        <form action="/api/admin/free-fee" method="post" className="mt-3 flex flex-wrap gap-2">
+          <input name="link" required aria-label="DM으로 받은 선물 링크" placeholder="DM으로 받은 선물 링크 붙여넣기" className="min-w-0 flex-1 rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500" />
+          <button name="action" value="apply" className="rounded-lg bg-gray-900 px-4 py-2 font-bold text-point hover:bg-black">
+            무료 적용
+          </button>
+        </form>
+      ) : (
+        <p className="mt-2 text-gray-600">자리가 다 찼어요. 사이트의 행사 안내도 사라졌어요.</p>
+      )}
+      {rows.length > 0 && (
+        <ul className="mt-3 divide-y divide-gray-100">
+          {rows.map((r) => (
+            <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+              <a href={`/f/${r.id}`} target="_blank" rel="noreferrer" className="font-medium hover:underline">
+                {r.owner}님 · {r.productName}
+              </a>
+              <span className="text-gray-500">총액 {won(r.goal)}</span>
+              {r.status === "ACTIVE" && (
+                <form action="/api/admin/free-fee" method="post" className="ml-auto">
+                  <input type="hidden" name="link" value={r.id} />
+                  <button name="action" value="cancel" className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100">
+                    무료 취소
+                  </button>
+                </form>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

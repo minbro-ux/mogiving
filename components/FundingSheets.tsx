@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Check, Clock, Copy, Link2, Lock, MessageCircle, Minus, Plus, Send } from "lucide-react";
 import type { DepositPrepareResult, DepositTicket } from "@/lib/deposit";
+import { FREE_FEE_SLOTS, INSTAGRAM_ID } from "@/lib/feePromo";
 import { shortWon, won } from "@/lib/format";
 import { pieceInfo, piecesAmount } from "@/lib/pieces";
 import { MAX_GIFT_AMOUNT, amountProblem } from "@/lib/policy";
@@ -10,6 +11,7 @@ import { cheerPresets } from "@/lib/purpose";
 import { copyText } from "@/lib/share";
 import type { Funding } from "@/lib/types";
 import { AgeConsent } from "./AgeConsent";
+import { useFreeFeeSlots } from "./FundingForm";
 import { GiftNotice } from "./GiftNotice";
 import { TransferPanel } from "./TransferPanel";
 import { BottomSheet, Button, PieceGrid, ProductThumb, Segmented, Spinner } from "./ui";
@@ -410,12 +412,38 @@ export function ShareSheet({
         <Link2 size={17} className="shrink-0 text-grey-500" />
         <span className={`flex-1 truncate text-[15px] font-medium ${link ? "text-ink" : "text-grey-400"}`}>{link ?? "링크를 만들고 있어요…"}</span>
       </div>
-      {funding?.feePercent === 0 && <p className="mt-3 rounded-2xl bg-point-soft px-4 py-3 text-[14px] font-bold text-ink">선착순 안에 들어 수수료 없이 만들어졌어요. 선물 총액은 {won(funding.goal)}이에요.</p>}
+      {funding && <FreeFeeDm funding={funding} />}
       <Button className="mt-3" variant={copied ? "weak" : "primary"} onClick={copy} disabled={!link}>
         {copied ? <Check size={19} strokeWidth={3} /> : <Copy size={18} />} {copied ? "복사 완료! 친구에게 붙여넣어 보내세요" : "링크 복사하기"}
       </Button>
       <ShareTargets onPick={(t) => (t === "copy" ? copy() : link && onShare())} />
     </BottomSheet>
+  );
+}
+
+/** 링크를 만든 사람에게: 선착순 수수료 무료는 인스타 DM으로 링크를 보내면 운영자가 확인하고 적용한다 */
+function FreeFeeDm({ funding }: { funding: Funding }) {
+  const slots = useFreeFeeSlots();
+  const box = "mt-3 rounded-2xl bg-point-soft px-4 py-3 text-[13px] leading-relaxed text-grey-700";
+  if (funding.feePercent === 0)
+    return (
+      <p className={box}>
+        <b className="text-ink">수수료 무료가 적용됐어요.</b> 선물 총액은 {won(funding.goal)}이에요.
+      </p>
+    );
+  if (slots <= 0) return null;
+  return (
+    <div className={box}>
+      <p className="text-[14px] font-bold text-ink">
+        수수료 무료, {slots}자리 남았어요
+      </p>
+      <p className="mt-0.5">이 링크를 복사해서 모기빙 인스타{INSTAGRAM_ID && ` @${INSTAGRAM_ID}`} DM으로 보내 주세요. 확인한 순서대로 {FREE_FEE_SLOTS}명까지 수수료를 빼 드려요.</p>
+      {INSTAGRAM_ID && (
+        <a href={`https://ig.me/m/${INSTAGRAM_ID}`} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-9 items-center font-bold text-ink underline underline-offset-4">
+          인스타 DM 열기
+        </a>
+      )}
+    </div>
   );
 }
 
