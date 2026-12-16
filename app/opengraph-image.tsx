@@ -13,13 +13,14 @@ const FILLED = 7;
 
 /**
  * 아래 문구에 쓰인 글자만 담은 글꼴 파일(Pretendard ExtraBold·Archivo Black, 둘 다 OFL).
- * 문구를 바꾸면 새 글자가 빠지므로 글꼴 파일도 다시 만들어야 한다
+ * 문구를 바꾸면 새 글자가 빠지므로 글꼴 파일도 다시 만들어야 한다.
+ * 다른 페이지도 메타데이터 때문에 이 파일을 불러오므로, 글꼴은 그림을 만들 때만 읽는다 (밖에서 읽으면 그 페이지들에서 오류가 난다)
  */
-const pretendard = fetch(new URL("./_og/og-pretendard.otf", import.meta.url)).then((r) => r.arrayBuffer());
-const archivo = fetch(new URL("./_og/og-archivo.ttf", import.meta.url)).then((r) => r.arrayBuffer());
+const loadPretendard = () => fetch(new URL("./_og/og-pretendard.otf", import.meta.url)).then((r) => r.arrayBuffer());
+const loadArchivo = () => fetch(new URL("./_og/og-archivo.ttf", import.meta.url)).then((r) => r.arrayBuffer());
 
 export default async function OpengraphImage() {
-  const [pretendardData, archivoData] = await Promise.all([pretendard, archivo]);
+  const [pretendardData, archivoData] = await Promise.all([loadPretendard(), loadArchivo()]);
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 88px", background: INK, fontFamily: "Pretendard" }}>
