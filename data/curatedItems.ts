@@ -264,6 +264,21 @@ const ITEMS: CuratedItem[] = [
     url: "https://brand.naver.com/dji/products/13369098681",
     imageUrl: "/images/curated/c28.jpg",
   },
+  {
+    // 2026-12-17 운영자가 확인한 판매가로 등록 (네이버 스토어는 자동 조회 불가). 선물 총액 1,049,000원 → 3만 원 × 35조각 (마지막 조각 29,000원)
+    // 예전 공유 링크용 p19(lib/mock.ts)와 같은 상품이지만 id는 새로 쓴다
+    id: "c29",
+    brand: "DJI",
+    name: "DJI Osmo Pocket 4P 브이로그 콤보 짐벌 카메라",
+    price: 999_000,
+    pieceUnit: 30_000,
+    emoji: "📷",
+    bg: "#EEF0F2",
+    category: "테크",
+    mall: "DJI 공식스토어",
+    url: "https://brand.naver.com/dji/products/13641244812",
+    imageUrl: "/images/curated/c29.jpg",
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
