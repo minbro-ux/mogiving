@@ -200,7 +200,7 @@ export function StakeMapSheet({
       open={open}
       onClose={onClose}
       title="선물 조각 지도"
-      description={viewerIsOwner ? "친구들이 보탠 만큼 선물 위에 자리를 나눴어요" : "다른 친구의 조각은 가려지고, 내 자리만 보여요"}
+      description={viewerIsOwner ? "친구들이 보탠 만큼 자리를 나눴어요" : "다른 친구의 조각은 가려지고, 내 자리만 보여요"}
       footer={
         viewerIsOwner && onMakeCard ? (
           <Button onClick={onMakeCard}>
@@ -254,7 +254,7 @@ export function StakeMapSheet({
               </li>
             )}
           </ul>
-          {!onMakeCard && <p className="pb-2 pt-5 text-[13px] text-grey-500">선물이 완성되면 공유용 선물 인증 카드를 만들 수 있어요.</p>}
+          {!onMakeCard && <p className="pb-2 pt-5 text-[13px] text-grey-500">배송을 접수하면 친구들에게 보여 줄 인증 카드를 만들 수 있어요.</p>}
         </>
       ) : (
         <div className="mb-2 mt-5 rounded-2xl bg-grey-50 p-4 text-center">
@@ -300,7 +300,7 @@ export function StakeCardSheet({
   const top = stakes.slice(0, 4);
 
   return (
-    <BottomSheet open={open} onClose={onClose} title="선물 인증 카드" description="인스타 스토리나 카톡으로 함께한 친구들에게 자랑해보세요">
+    <BottomSheet open={open} onClose={onClose} title="선물 인증 카드" description="화면을 캡처해서 같이 채워 준 친구들에게 보여 주세요">
       <div className="mt-4 rounded-[28px] bg-gradient-to-br from-[#0064FF] via-[#5B5BFF] to-[#B04CFF] p-3.5">
         <div className="rounded-[22px] bg-white p-4">
           <div className="flex items-center justify-between">
@@ -310,7 +310,7 @@ export function StakeCardSheet({
           <p className="mt-2 text-[19px] font-bold leading-snug text-grey-900">
             이 선물, 친구 {friends}명이
             <br />
-            함께 채워줬어요 🎁
+            같이 채워 줬어요 🎁
           </p>
           <p className="mt-1 line-clamp-1 text-[12px] text-grey-500">{product.name}</p>
 
@@ -339,10 +339,10 @@ export function StakeCardSheet({
             <div className="min-w-0">
               <p className="eyebrow text-[10px] text-ink">Pieces Filled</p>
               <p className="text-[13px] font-bold text-grey-900">
-                {funding.participants.length}명의 마음 · {showPct ? `총 ${won(sumAmount(funding.participants))}` : "100% 완성"}
+                {funding.participants.length}명이 보탬 · {showPct ? `총 ${won(sumAmount(funding.participants))}` : "100% 완성"}
               </p>
             </div>
-            <span className="shrink-0 rounded-full bg-point px-2 py-[3px] font-display text-[11px] font-black text-on-point">COMPLETE</span>
+            <span className="shrink-0 rounded-full bg-point px-2 py-[3px] font-display text-[11px] font-black text-on-point">완성</span>
           </div>
 
           <div className="mt-3 flex items-center justify-between border-t border-dashed border-grey-200 pt-3 text-[11px] text-grey-500">
@@ -363,15 +363,15 @@ export function StakeCardSheet({
             label: "인스타 스토리",
             icon: <Instagram size={24} className="text-white" />,
             bg: "linear-gradient(135deg,#FEDA75,#FA7E1E,#D62976,#962FBF,#4F5BD5)",
-            msg: "인스타그램 스토리로 공유할 카드를 준비했어요",
+            msg: "카드를 캡처해서 인스타 스토리에 올려 주세요",
           },
           {
             label: "카카오톡",
             icon: <MessageCircle size={24} className="fill-[#3A1D1D] text-[#3A1D1D]" />,
             bg: "#FEE500",
-            msg: "카카오톡으로 선물 인증 카드를 보냈어요",
+            msg: "카드를 캡처해서 카카오톡으로 보내 주세요",
           },
-          { label: "이미지 저장", icon: <Download size={22} className="text-grey-700" />, bg: "#F2F4F6", msg: "카드 이미지를 앨범에 저장했어요" },
+          { label: "이미지 저장", icon: <Download size={22} className="text-grey-700" />, bg: "#F2F4F6", msg: "카드를 캡처하면 앨범에 저장돼요" },
         ].map((s) => (
           <button key={s.label} onClick={() => onShared(s.msg)} className="flex flex-col items-center gap-2 rounded-2xl py-2 active:bg-grey-50">
             <span className="flex h-14 w-14 items-center justify-center rounded-full" style={{ background: s.bg }}>

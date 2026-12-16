@@ -91,8 +91,8 @@ export function FundingScreen({
             value={role}
             onChange={onRoleChange}
             options={[
-              { value: "owner", label: "🙋 받는 사람(나)" },
-              { value: "friend", label: "👥 친구 시점" },
+              { value: "owner", label: "🙋 내가 보는 화면" },
+              { value: "friend", label: "👥 친구가 보는 화면" },
             ]}
           />
         </div>
@@ -167,7 +167,7 @@ export function FundingScreen({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-bold text-ink">선물 조각 지도 보기</span>
-              <span className="block text-[12px] text-grey-500">{isOwner ? "누가 선물의 어느 부분을 채웠는지 확인해요" : "선물 위에서 내 자리를 확인해요"}</span>
+              <span className="block text-[12px] text-grey-500">{isOwner ? "누가 어느 조각을 채웠는지 볼 수 있어요" : "선물 위에서 내 자리를 확인해요"}</span>
             </span>
             <ChevronRight size={20} className="text-grey-400" />
           </button>
@@ -215,12 +215,12 @@ export function FundingScreen({
               )}
             </div>
             <p className="mt-1.5 flex items-center gap-1 text-[12px] text-grey-500">
-              <Lock size={12} /> 메시지와 금액은 받는 사람인 나에게만 보여요
+              <Lock size={12} /> 메시지와 금액은 친구들에게 보이지 않아요
             </p>
             {funding.participants.length === 0 ? (
               <div className="mt-4 rounded-2xl border border-dashed border-grey-300 bg-white py-12 text-center">
                 <p className="text-4xl">💌</p>
-                <p className="mt-3 text-[14px] font-medium text-grey-500">링크를 공유하고 첫 축하를 받아보세요</p>
+                <p className="mt-3 text-[14px] font-medium text-grey-500">링크를 보내면 친구들의 축하가 여기에 쌓여요</p>
               </div>
             ) : (
               <Postcards participants={[...funding.participants].reverse()} ownerName={funding.ownerName} showAmount={showAmounts} />
@@ -269,10 +269,10 @@ export function FundingScreen({
       <BottomCTA>
         {isOwner ? (
           needsChoice ? (
-            <Button onClick={onResolve}>{phase === "under" ? "선물 받을 방법 고르기" : "배송지 입력하기"}</Button>
+            <Button onClick={onResolve}>{phase === "under" ? "받을 방법 고르기" : "배송지 입력하기"}</Button>
           ) : canMakeCard ? (
             <Button onClick={() => setCardOpen(true)}>
-              <Sparkles size={19} /> 선물 인증 카드 공유하기
+              <Sparkles size={19} /> 선물 인증 카드 보기
             </Button>
           ) : (
             <Button onClick={onShare} variant={phase === "done" ? "secondary" : "primary"}>
@@ -539,19 +539,19 @@ function StatusCard({ funding, raised, isOwner, onResolve }: { funding: Funding;
   return (
     <div className={`rounded-[20px] border p-5 ${under ? "border-coral/30 bg-coral-soft" : "border-ink bg-point-soft"}`}>
       <Eyebrow className={under ? "!text-coral" : "!text-ink"}>{under ? "Time's Up" : "100% Complete"}</Eyebrow>
-      <p className="mt-1 text-[17px] font-extrabold text-ink">{under ? "선물 기간이 끝났어요" : "선물이 100% 완성됐어요! 🎉"}</p>
+      <p className="mt-1 text-[17px] font-extrabold text-ink">{under ? "선물 기간이 끝났어요" : "선물이 다 채워졌어요! 🎉"}</p>
       <p className="mt-1 text-[14px] leading-relaxed text-grey-700">
         {isOwner
           ? under
-            ? `친구들이 보낸 ${won(raised)}은 그대로 남아 있어요. 남은 차액 ${won(funding.goal - raised)}을 보내 실물로 받거나, 모인 금액에서 수수료를 뺀 만큼 모바일 상품권으로 받을 수 있어요.`
-            : "배송지를 입력해 접수하면 쇼핑몰 주문을 진행해 드려요."
+            ? `친구들이 보낸 ${won(raised)}은 그대로 있어요. 차액 ${won(funding.goal - raised)}을 보내고 실물로 받거나, 모인 금액에서 수수료를 뺀 만큼 모바일 상품권으로 받을 수 있어요.`
+            : "배송지를 알려 주시면 주문해서 보내 드려요."
           : under
             ? `보내 주신 선물은 기간이 끝나도 사라지지 않아요. ${funding.ownerName}님이 차액을 보태 실물로 받거나 모바일 상품권으로 받아요.`
             : `${funding.ownerName}님이 배송지를 입력하면 실물 선물이 발송돼요.`}
       </p>
       {isOwner && (
         <Button size="md" className="mt-4" onClick={onResolve}>
-          {under ? "선물 받을 방법 고르기" : "배송지 입력하기"}
+          {under ? "받을 방법 고르기" : "배송지 입력하기"}
         </Button>
       )}
     </div>
@@ -559,8 +559,8 @@ function StatusCard({ funding, raised, isOwner, onResolve }: { funding: Funding;
 }
 
 const REASON_TEXT: Record<GiftReason, string> = {
-  achieved: "친구들의 선물로 100% 완성",
-  topup: "부족한 차액을 내가 보태서 완성",
+  achieved: "친구들이 다 채워 준 선물",
+  topup: "내가 차액을 보태 완성한 선물",
 };
 
 function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: FundingGift | FundingVoucher; ownerName: string; isOwner: boolean }) {
@@ -585,8 +585,8 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
         <div className="flex h-12 w-12 animate-pop items-center justify-center rounded-full bg-point text-on-point">
           <CheckCircle2 size={28} />
         </div>
-        <p className="mt-4 text-[20px] font-extrabold leading-snug">{r.reason === "achieved" ? "축하해요! 선물이 100% 완성됐어요 🎉" : "선물 받을 준비가 끝났어요"}</p>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-white/75">배송 접수가 끝났어요. {r.product.mall}에서 주문을 진행해 드릴게요.</p>
+        <p className="mt-4 text-[20px] font-extrabold leading-snug">배송 접수가 끝났어요 🎉</p>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-white/75">{r.product.mall}에서 주문해서 아래 주소로 보내 드릴게요.</p>
       </div>
 
       <div className="p-5">
@@ -628,7 +628,7 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
         </div>
 
         <dl className="mt-4 space-y-2 rounded-xl bg-canvas p-3.5 text-[13px]">
-          <PayRow k="친구들이 보낸 선물" v={won(r.collected)} />
+          <PayRow k="친구들이 보낸 금액" v={won(r.collected)} />
           {r.extraPaid ? <PayRow k="내가 보탠 차액" v={won(r.extraPaid)} /> : null}
           <PayRow k="선물 가격" v={won(r.product.price)} />
           <PayRow k={`수수료 ${FEE_PERCENT}%`} v={won(feeAmount(r.product.price))} />
@@ -721,7 +721,7 @@ function OwnerCodeCard({ code, onToast }: { code: string; onToast: (msg: string)
           <KeyRound size={15} /> 수령 코드
         </p>
         <p className="mt-1 text-[12px] leading-relaxed text-grey-500">
-          다른 기기에서 이 선물을 받을 때 [내가 만든 선물인가요? 수령 신청하기]에 입력해요. 친구에게는 알려주지 마세요.
+          휴대폰을 바꾸거나 다른 기기에서 선물을 받을 때 [내가 만든 선물인가요? 수령 신청하기]에 입력해요. 이 코드만 있으면 선물을 대신 받을 수 있으니 아무에게도 알려 주지 마세요.
         </p>
         <div className="mt-2.5 flex items-center gap-2">
           <code className="min-w-0 flex-1 truncate rounded-lg bg-canvas px-3 py-2 font-mono text-[13px] text-grey-800">{shown ? code : `${code.slice(0, 4)}${"•".repeat(12)}`}</code>

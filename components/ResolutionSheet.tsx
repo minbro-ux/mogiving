@@ -168,7 +168,7 @@ export function ResolutionSheet({
         onClose={onClose}
         eyebrow="Top-up · Bank Transfer"
         title="남은 차액을 보내 주세요"
-        description="입금이 확인되면 선물이 100% 완성되고, 배송지를 입력할 수 있어요."
+        description="입금이 확인되면 배송지를 입력할 수 있어요."
         footer={
           <div className="flex gap-2">
             <Button variant="secondary" full={false} className="!w-[88px] shrink-0" onClick={() => setStep("choice")}>
@@ -195,7 +195,7 @@ export function ResolutionSheet({
           <p className="mt-2 text-[14px] leading-relaxed text-grey-600">
             입금 코드 <b className="text-ink">{ticket.depositCode}</b>로 {won(ticket.amount)} 입금이 확인되면
             <br />
-            선물이 100% 완성돼요. 그때 배송지를 입력해 주세요.
+            배송지를 입력할 수 있어요.
           </p>
         </div>
       </BottomSheet>
@@ -207,7 +207,7 @@ export function ResolutionSheet({
       <BottomSheet
         open={open}
         onClose={onClose}
-        title="선물 받을 방법을 골라주세요"
+        title="어떻게 받을까요?"
         description={
           <>
             모인 금액 <b className="text-grey-900">{won(raised)}</b> · 남은 차액 <b className="text-coral">{won(remaining)}</b>
@@ -217,7 +217,7 @@ export function ResolutionSheet({
         {errorBox}
         <ProductRow product={product} />
         <p className="mt-4 rounded-xl bg-grey-50 px-4 py-3 text-[13px] leading-relaxed text-grey-600">
-          친구들이 보낸 선물은 기간이 끝나도 그대로 {funding.ownerName}님 몫으로 남아 있어요. 아래 두 가지 중 원하는 방법으로 받아요.
+          기간은 끝났지만 친구들이 보낸 금액은 그대로 있어요. 둘 중 하나를 골라 주세요.
         </p>
 
         <ChoiceCard
@@ -225,7 +225,7 @@ export function ResolutionSheet({
           title="A. 차액 보내고 실물 받기"
           body={
             <>
-              남은 차액 <b className="text-grey-900">{won(remaining)}</b>을 계좌로 보내면 입금 확인 후 선물이 100% 완성되고, 배송지를 입력하면 {product.mall || "쇼핑몰"}에서 실물로 보내드려요.
+              남은 차액 <b className="text-grey-900">{won(remaining)}</b>을 보내고 입금이 확인되면 배송지를 입력할 수 있어요. 선물은 {product.mall || "쇼핑몰"}에서 주문해서 보내 드려요. 입금 코드를 받은 뒤에는 상품권으로 바꿀 수 없어요.
             </>
           }
           action={<Button onClick={payTopup}>{ticket ? `입금 안내 다시 보기 (코드 ${ticket.depositCode})` : `${won(remaining)} 보내고 실물 받기`}</Button>}
@@ -236,14 +236,14 @@ export function ResolutionSheet({
           body={
             topupStarted ? (
               <>
-                이미 차액 입금 코드{ticket ? ` (${ticket.depositCode})` : ""}를 받아서 모바일 상품권으로 바꿀 수 없어요. 입금하지 않을 거라면 운영자에게 입금 요청 취소를 부탁해 주세요.
+                차액 입금 코드{ticket ? ` (${ticket.depositCode})` : ""}를 이미 받아서 상품권으로 바꿀 수 없어요. 차액을 보내지 않으실 거면 고객센터에 입금 코드 취소를 요청해 주세요.
               </>
             ) : voucherValue > 0 ? (
               <>
                 모인 금액 {won(raised)}에서 수수료({FEE_PERCENT}%)를 빼고 1,000원 단위로 맞춘 <b className="text-grey-900">{won(voucherValue)}</b>을 모바일 상품권으로 받아요.
               </>
             ) : raised > 0 ? (
-              <>모인 금액이 너무 적어 모바일 상품권으로 받을 수 없어요. (1,000원 단위로 보내드려요)</>
+              <>모인 금액이 적어서 상품권으로 받을 수 없어요. 상품권은 1,000원 단위로 보내 드려요.</>
             ) : (
               <>아직 모인 금액이 없어 모바일 상품권으로 받을 수 없어요.</>
             )
@@ -268,7 +268,7 @@ export function ResolutionSheet({
         title="모바일 상품권으로 받기"
         description={
           <>
-            전환 금액 <b className="text-grey-900">{won(voucherValue)}</b> (모인 금액 {won(raised)} − 수수료 {FEE_PERCENT}%, 1,000원 단위 내림)
+            받을 금액 <b className="text-grey-900">{won(voucherValue)}</b> (모인 금액 {won(raised)} − 수수료 {FEE_PERCENT}%, 1,000원 단위 내림)
           </>
         }
         footer={
@@ -302,10 +302,10 @@ export function ResolutionSheet({
           <AddressInput value={contact.phone} maxLength={20} onChange={(v) => setContact({ ...contact, phone: v })} placeholder="휴대폰 번호" inputMode="tel" />
         </div>
         <ul className="mt-4 space-y-1.5 rounded-2xl bg-grey-50 p-4 text-[13px] leading-relaxed text-grey-600">
-          <li>• 신청 후 영업일 기준 {VOUCHER_SEND_BUSINESS_DAYS}일 이내 입력한 번호로 모바일 상품권을 보내드려요.</li>
-          <li>• 1만 원 단위는 선택한 상품권으로, 1천 원 단위 잔액은 GS25 모바일 상품권으로 함께 보내드려요. (1,000원 미만 단위는 절사돼요.)</li>
-          <li>• 신청하면 차액 송금(실물 받기)으로 바꿀 수 없어요. 차액 입금 코드를 받은 뒤에는 상품권으로 바꿀 수 없어요.</li>
-          <li>• 상품권은 현금으로 돌려드리지 않아요.</li>
+          <li>• 신청 후 영업일 기준 {VOUCHER_SEND_BUSINESS_DAYS}일 이내에 입력한 번호로 보내 드려요.</li>
+          <li>• 1만 원 단위는 고른 상품권으로, 나머지 1천 원 단위는 GS25 모바일 상품권으로 보내 드려요. 1,000원 미만은 빠져요.</li>
+          <li>• 신청한 뒤에는 실물 받기로 바꿀 수 없어요.</li>
+          <li>• 상품권은 현금으로 바꿔 드리지 않아요.</li>
         </ul>
         <div className="pb-2" />
       </BottomSheet>
@@ -319,8 +319,8 @@ export function ResolutionSheet({
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="축하해요! 선물이 100% 완성됐어요 🎉"
-      description="배송지를 입력해 접수하면 쇼핑몰 주문을 진행해 드려요."
+      title="선물이 다 채워졌어요! 🎉"
+      description="배송지를 알려 주시면 주문해서 보내 드려요."
       footer={
         <Button disabled={!valid} onClick={requestDelivery}>
           배송 접수하기
@@ -332,7 +332,7 @@ export function ResolutionSheet({
 
       <div className="mt-4 flex items-center gap-2.5 rounded-xl bg-point-soft px-4 py-3 text-[13px] text-grey-700">
         <Truck size={17} className="shrink-0 text-ink" />
-        {product.mall}에서 주문해 입력한 주소로 실물 배송돼요
+        {product.mall}에서 주문하고 아래 주소로 배송돼요
       </div>
 
       <div className="mt-5">
@@ -345,7 +345,7 @@ export function ResolutionSheet({
         </div>
         <PostcodeFields value={address} onChange={(patch) => setAddress({ ...address, ...patch })} inputClassName={ADDRESS_INPUT_CLASS} />
       </div>
-      <p className="mt-3 text-[13px] text-grey-500">접수 후에는 배송지를 바꿀 수 없으니 한 번 더 확인해 주세요.</p>
+      <p className="mt-3 text-[13px] text-grey-500">접수하면 배송지를 바꿀 수 없어요. 주소를 한 번 더 확인해 주세요.</p>
       <NoCashNote />
     </BottomSheet>
   );
@@ -367,7 +367,7 @@ function ChoiceCard({ icon, title, body, action }: { icon: React.ReactNode; titl
 function NoCashNote() {
   return (
     <p className="flex items-center gap-1 pb-2 pt-4 text-[12px] text-grey-500">
-      <ShieldCheck size={13} className="shrink-0" /> 모인 선물 금액은 현금으로 지급되지 않고 지정 선물 또는 모바일 상품권으로만 받아요
+      <ShieldCheck size={13} className="shrink-0" /> 모인 금액은 현금으로 받을 수 없고, 선물이나 모바일 상품권으로만 받아요
     </p>
   );
 }

@@ -42,7 +42,7 @@ export function ClaimSheet({ open, onClose, onClaim }: { open: boolean; onClose:
       open={open}
       onClose={onClose}
       title="내가 만든 선물인가요?"
-      description="본인 확인을 하면 이 기기에서 받는 사람 화면으로 바뀌고, 차액 보내기나 모바일 상품권 전환을 신청할 수 있어요."
+      description="본인 확인을 하면 이 기기에서도 선물 받을 방법을 고를 수 있어요."
       footer={
         <Button disabled={!valid || busy} onClick={submit}>
           {busy ? "확인하고 있어요" : "확인하고 수령 신청하기"}
@@ -79,7 +79,7 @@ export function ClaimSheet({ open, onClose, onClaim }: { open: boolean; onClose:
             <KeyRound size={14} /> 수령 코드
           </p>
           <input className={`${INPUT} mt-2 font-mono`} value={code} maxLength={120} onChange={(e) => setCode(e.target.value)} placeholder="수령 코드 붙여넣기" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
-          <p className="mt-2 text-[12px] leading-relaxed text-grey-500">선물을 만든 기기에서 이 링크를 열면 받는 사람 화면 아래 &lsquo;수령 코드&rsquo;에서 복사할 수 있어요.</p>
+          <p className="mt-2 text-[12px] leading-relaxed text-grey-500">선물을 만든 기기로 이 링크를 열면 화면 아래쪽 &lsquo;수령 코드&rsquo;에서 복사할 수 있어요.</p>
         </>
       )}
       {error && (

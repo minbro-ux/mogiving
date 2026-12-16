@@ -223,7 +223,7 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
     setRestoredKey(r.key);
     setRole("owner");
     setSheet(null);
-    showToast("받는 사람(나)의 화면으로 바꿨어요");
+    showToast("받는 사람 화면으로 바꿨어요");
     return { ok: true as const };
   };
 
@@ -282,7 +282,7 @@ export function App({ initialFunding, initialRole = "owner", initialShareId }: {
                 ? undefined
                 : (r) => {
                     setRole(r);
-                    showToast(r === "owner" ? "받는 사람(나)의 화면이에요" : "링크를 받은 친구의 화면이에요");
+                    showToast(r === "owner" ? "내가 보는 화면이에요" : "링크를 받은 친구가 보는 화면이에요");
                   }
             }
             onBrowse={() => {
