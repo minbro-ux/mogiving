@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ChevronDown, ChevronRight, Gift, Link2, Send, ShieldCheck, Sparkles, Wallet } from "lucide-react";
+import { FEE_PERCENT } from "@/lib/fee";
+import { INSTAGRAM_ID, fetchFreeFeeSlots } from "@/lib/feePromo";
 import { AGE_NOTICE, MAX_GIFT_AMOUNT, MIN_AMOUNT } from "@/lib/policy";
 import { CTA_HREF, DELIVERY_RULES, FAQS, STORIES, TAGS } from "./content";
 
@@ -149,6 +151,34 @@ function Bubble({ who, text, right = false }: { who: string; text: string; right
   );
 }
 
+/** 선착순 수수료 무료 (인스타 DM 인증). 남은 자리가 없거나 확인하지 못하면 보이지 않는다 */
+function FreeFeeNotice() {
+  const [slots, setSlots] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    void fetchFreeFeeSlots().then((n) => alive && setSlots(n));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  if (slots <= 0) return null;
+  return (
+    <aside aria-label="수수료 무료 안내" className="mt-6 rounded-2xl bg-point-soft px-4 py-3.5">
+      <p className="flex items-center justify-between gap-2 text-[15px] font-extrabold tracking-[-0.02em] text-ink">
+        <span>인스타 DM 인증하면 수수료 무료</span>
+        <span className="shrink-0 text-[13px] font-bold text-grey-700">선착순 {slots}자리</span>
+      </p>
+      <p className="mt-1 text-[13.5px] leading-relaxed text-grey-700">
+        원래는 선물 금액에 수수료 {FEE_PERCENT}%가 더해져요. 위시리스트 링크를{" "}
+        <a href={`https://www.instagram.com/${INSTAGRAM_ID}`} target="_blank" rel="noreferrer" className="font-bold text-ink underline underline-offset-2">
+          @{INSTAGRAM_ID}
+        </a>{" "}
+        DM으로 보내 주시면 확인하고 빼 드려요.
+      </p>
+    </aside>
+  );
+}
+
 function Hero() {
   return (
     <section className="relative overflow-hidden bg-canvas px-6 pb-16 pt-12">
@@ -176,6 +206,7 @@ function Hero() {
       <Reveal delay={250} className="mt-10">
         <CtaButton>10초 만에 내 위시리스트 만들기</CtaButton>
         <p className="mt-3 text-center text-[13px] text-grey-500">만들기 무료 · 친구는 가입 없이 참여 · 만 14세 이상</p>
+        <FreeFeeNotice />
       </Reveal>
     </section>
   );
