@@ -14,7 +14,7 @@ const ERRORS: Record<string, string> = {
 const FALLBACK = "요청을 보내지 못했어요. 잠시 후 다시 시도해 주세요";
 
 /**
- * 메인 하단 [찾는 선물이 없나요? 큐레이션 요청하기].
+ * 메인 하단 [찾는 선물이 없나요?].
  * 상품 링크와 (선택) 알림 받을 곳을 받아 /api/curation-request로 운영자 텔레그램에 보낸다
  */
 export function CurationRequestSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -78,7 +78,7 @@ export function CurationRequestSheet({ open, onClose }: { open: boolean; onClose
             🎁
           </span>
           <p className="mt-4 text-[18px] font-extrabold leading-snug tracking-[-0.02em] text-ink">요청이 접수됐어요!</p>
-          <p className="mt-2 text-[15px] leading-relaxed text-grey-600">확인 후 빠르게 큐레이션에 추가해 드릴게요 🎁</p>
+          <p className="mt-2 text-[15px] leading-relaxed text-grey-600">확인하고 목록에 올려 드릴게요.</p>
         </div>
       </BottomSheet>
     );
@@ -88,8 +88,8 @@ export function CurationRequestSheet({ open, onClose }: { open: boolean; onClose
       open={open}
       onClose={onClose}
       eyebrow="Curation Request"
-      title="큐레이션 요청하기"
-      description="원하는 상품 링크를 남겨주시면 확인 후 목록에 바로 올려드려요!"
+      title="선물 추가 요청하기"
+      description="상품 링크를 남겨 주시면 보고 올려 드려요."
       footer={
         <Button
           onClick={submit}
@@ -97,7 +97,7 @@ export function CurationRequestSheet({ open, onClose }: { open: boolean; onClose
           disabled={!url.trim()}
           className="!bg-[#111111] !text-[#FFD600] disabled:!bg-grey-300 disabled:!text-white"
         >
-          상품 등록 요청하기
+          추가 요청 보내기
         </Button>
       }
     >

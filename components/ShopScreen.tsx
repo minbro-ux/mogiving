@@ -19,7 +19,7 @@ import { WishRequestSheet } from "./WishRequestSheet";
 /**
  * 메인 = 원클릭 큐레이션 카탈로그.
  * 상품 고르기 → 이름·날짜 입력 → 위시리스트 링크 즉시 생성(링크 복사 모달).
- * 원하는 상품이 없으면 [큐레이션 요청하기]로 운영자에게 상품 링크를 보낸다 (텔레그램 알림, 운영자가 확인 후 큐레이션에 추가)
+ * 원하는 상품이 없으면 [찾는 선물이 없나요?]로 운영자에게 상품 링크를 보낸다 (텔레그램 알림, 운영자가 확인 후 큐레이션에 추가)
  */
 export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Funding) => void; onBack?: () => void; onToast: (msg: string) => void }) {
   const [category, setCategory] = useState<CuratedCategory>("전체");
@@ -50,12 +50,12 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
           <br />
           친구들이 <span className="relative inline-block"><span className="relative z-10">한 조각씩</span><span className="absolute inset-x-[-2px] bottom-[3px] z-0 h-[11px] bg-point" aria-hidden /></span>.
         </h2>
-        <p className="mt-3 text-[15px] leading-relaxed text-grey-600">고르고, 이름이랑 날짜만 쓰면 끝. 10초면 내 위시리스트 링크가 나와요.</p>
+        <p className="mt-3 text-[15px] leading-relaxed text-grey-600">선물 하나 고르고 단톡방에 링크만 올려요.<br />친구들이 조금씩 보태서 채워 줘요.</p>
         <ol className="mt-5 grid grid-cols-3 gap-2">
-          {["PICK", "NAME & DATE", "SHARE"].map((t, i) => (
+          {["선물 고르기", "이름·날짜 쓰기", "링크 올리기"].map((t, i) => (
             <li key={t} className="rounded-2xl border border-line bg-white px-3 py-3">
               <p className="font-display text-[20px] font-black leading-none text-ink">0{i + 1}</p>
-              <p className="mt-1.5 font-display text-[10px] font-extrabold tracking-[0.08em] text-grey-500">{t}</p>
+              <p className="mt-1.5 text-[13px] font-bold tracking-[-0.02em] text-grey-600">{t}</p>
             </li>
           ))}
         </ol>
@@ -101,13 +101,13 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
             <MessageSquarePlus size={18} />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-bold text-ink">찾는 선물이 없나요? 큐레이션 요청하기</span>
-            <span className="mt-0.5 block text-[13px] text-grey-500">원하는 상품 링크를 남겨주시면 확인 후 목록에 바로 올려드려요!</span>
+            <span className="block text-[15px] font-bold text-ink">찾는 선물이 없나요?</span>
+            <span className="mt-0.5 block text-[13px] text-grey-500">상품 링크를 남겨 주시면 보고 올려 드려요.</span>
           </span>
           <ChevronRight size={20} className="shrink-0 text-grey-400" />
         </button>
         <button onClick={() => setWishOpen(true)} className="mx-auto mt-4 flex items-center gap-1 text-[13px] font-semibold text-grey-500 underline-offset-2 active:underline">
-          💌 축하받을 친구에게 위시리스트 요청하기
+          💌 친구한테 갖고 싶은 거 물어보기
         </button>
       </section>
 
@@ -273,8 +273,7 @@ function ProductCard({ item, onClick }: { item: CuratedItem; onClick: () => void
         <ProductThumb product={cardProduct} size="lg" className="!aspect-square !rounded-none !text-[64px]" imgClassName="p-6" />
         {tag && <span className="absolute left-2.5 top-2.5 -rotate-3 rounded-md bg-point px-1.5 py-[2px] font-display text-[10px] font-black tracking-[0.06em] text-on-point">{tag}</span>}
         <span className="absolute bottom-2.5 left-2.5 rounded-full bg-ink px-2 py-[3px] font-display text-[10px] font-extrabold tracking-[0.04em] text-white">
-          {total}
-          {varies ? "+" : ""} PIECES
+          {total}조각{varies && "~"}
         </span>
       </div>
       <div className="px-3 pb-3.5 pt-2.5">

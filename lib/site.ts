@@ -1,7 +1,7 @@
 /** 공유 미리보기(OG)에 쓰는 사이트 기본 정보 */
 export const SITE_NAME = "모기빙 (MOGIVING)";
-export const DEFAULT_TITLE = "친구들과 함께 만드는 특별한 선물 | 모기빙";
-export const DEFAULT_DESCRIPTION = "부담 없는 조각으로 마음을 보태어 진짜 원하는 선물을 전해보세요.";
+export const DEFAULT_TITLE = "친구들이 한 조각씩 채우는 위시리스트 | 모기빙";
+export const DEFAULT_DESCRIPTION = "갖고 싶은 선물 하나 고르고 링크만 공유하면, 친구들이 조금씩 보태서 채워 줘요.";
 
 /** 운영 정식 도메인. 공유·미리보기·운영 알림 링크는 모두 이 주소를 쓴다 */
 export const PRODUCTION_ORIGIN = "https://mogiving.app";
