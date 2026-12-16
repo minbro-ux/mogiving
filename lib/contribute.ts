@@ -142,7 +142,7 @@ export function recallMyContributions(shareId: string): StoredContribution[] {
 /* ------------------------------ 화면 상태에 반영 ------------------------------ */
 
 /** 서버의 차액 결제 참여 이름 (contributionStore.TOPUP_NICKNAME과 같음) */
-const TOPUP_LABEL = "차액 결제";
+export const TOPUP_LABEL = "차액 결제";
 
 export function participantFromStored(c: StoredContribution, isMe = false): Participant {
   return { id: `${DB_PREFIX}${c.id}`, nickname: c.nickname, message: c.message, amount: c.amount, createdAt: c.createdAt, isMe };

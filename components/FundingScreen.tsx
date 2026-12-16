@@ -10,9 +10,10 @@ import { voucherSplitText } from "@/lib/voucherSplit";
 import { sumAmount } from "@/lib/mock";
 import { pieceInfo } from "@/lib/pieces";
 import type { Funding, FundingGift, FundingVoucher, GiftReason, Participant, ShippingAddress } from "@/lib/types";
+import { GiftCardSheet } from "./GiftCardSheet";
 import { GiftNotice } from "./GiftNotice";
 import { NextWishSheet } from "./ShopScreen";
-import { StakeCardSheet, StakeMapSheet } from "./StakeMap";
+import { StakeMapSheet } from "./StakeMap";
 import { BottomCTA, Button, Eyebrow, PieceGrid, ProductThumb, Segmented, Switch } from "./ui";
 import { useNow } from "./useNow";
 
@@ -312,7 +313,7 @@ export function FundingScreen({
           }}
         />
       )}
-      {canMakeCard && <StakeCardSheet open={cardOpen} funding={funding} onClose={() => setCardOpen(false)} onShared={onToast} />}
+      {canMakeCard && <GiftCardSheet open={cardOpen} funding={funding} onClose={() => setCardOpen(false)} onToast={onToast} />}
     </div>
   );
 }

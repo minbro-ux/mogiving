@@ -1,13 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Download, Instagram, MessageCircle, Sparkles } from "lucide-react";
-import { kstDate, won } from "@/lib/format";
+import { useMemo } from "react";
+import { Sparkles } from "lucide-react";
+import { won } from "@/lib/format";
 import { sumAmount } from "@/lib/mock";
 import { pieceInfo } from "@/lib/pieces";
 import type { Funding, Product } from "@/lib/types";
-import { Badge, BottomSheet, Button, ProductThumb, Switch } from "./ui";
-import { useNow } from "./useNow";
+import { Badge, BottomSheet, Button, ProductThumb } from "./ui";
 
 const STAKE_COLORS = ["#0064FF", "#F04452", "#03B26C", "#FE9800", "#8B5CF6", "#06B6D4", "#EC4899", "#65A30D"];
 
@@ -274,113 +273,6 @@ export function StakeMapSheet({
           )}
         </div>
       )}
-    </BottomSheet>
-  );
-}
-
-/* ------------------------------- 지분 인증 카드 ------------------------------- */
-
-export function StakeCardSheet({
-  open,
-  funding,
-  onClose,
-  onShared,
-}: {
-  open: boolean;
-  funding: Funding;
-  onClose: () => void;
-  onShared: (msg: string) => void;
-}) {
-  const [showPct, setShowPct] = useState(true);
-  const now = useNow();
-  const stakes = useMemo(() => computeStakes(funding), [funding]);
-  const rest = remainingStake(funding);
-  const product = funding.product;
-  const friends = stakes.filter((s) => !s.isOwner).length;
-  const top = stakes.slice(0, 4);
-
-  return (
-    <BottomSheet open={open} onClose={onClose} title="선물 인증 카드" description="화면을 캡처해서 같이 채워 준 친구들에게 보여 주세요">
-      <div className="mt-4 rounded-[28px] bg-gradient-to-br from-[#0064FF] via-[#5B5BFF] to-[#B04CFF] p-3.5">
-        <div className="rounded-[22px] bg-white p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-black tracking-[0.14em] text-ink">MOGIVING</span>
-            <span className="rounded-full bg-grey-100 px-2 py-0.5 text-[11px] font-semibold text-grey-600">선물 인증서</span>
-          </div>
-          <p className="mt-2 text-[19px] font-bold leading-snug text-grey-900">
-            이 선물, 친구 {friends}명이
-            <br />
-            같이 채워 줬어요 🎁
-          </p>
-          <p className="mt-1 line-clamp-1 text-[12px] text-grey-500">{product.name}</p>
-
-          <StakeOverlay
-            className="mt-3"
-            product={product}
-            stakes={stakes}
-            label={(s) => ({ name: s.name, pct: showPct ? stakePct(s) : undefined })}
-            remaining={rest.amount}
-            remainingLabel={showPct ? `남은 ${ratioPct(rest.ratio)}%` : "남은 조각"}
-          />
-
-          <ul className="mt-3 space-y-1.5">
-            {top.map((s) => (
-              <li key={s.key} className="flex items-center gap-2 text-[13px]">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
-                <span className="font-semibold text-grey-800">{s.name}</span>
-                {showPct && <span className="ml-auto font-bold text-grey-900">조각 {stakePct(s)}%</span>}
-              </li>
-            ))}
-          </ul>
-          {stakes.length > top.length && <p className="mt-1.5 text-[12px] text-grey-500">외 {stakes.length - top.length}명</p>}
-
-          {/* 모인 선물 요약: 금액은 '비율·금액 표시' 스위치를 따른다 (SNS 공유용 카드) */}
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-point-soft px-3 py-2.5">
-            <div className="min-w-0">
-              <p className="eyebrow text-[10px] text-ink">Pieces Filled</p>
-              <p className="text-[13px] font-bold text-grey-900">
-                {funding.participants.length}명이 보탬 · {showPct ? `총 ${won(sumAmount(funding.participants))}` : "100% 완성"}
-              </p>
-            </div>
-            <span className="shrink-0 rounded-full bg-point px-2 py-[3px] font-display text-[11px] font-black text-on-point">완성</span>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between border-t border-dashed border-grey-200 pt-3 text-[11px] text-grey-500">
-            <span>{funding.ownerName}님의 선물 · {now === null ? "" : kstDate(now)}</span>
-            <span>#모기빙 #선물인증</span>
-          </div>
-        </div>
-      </div>
-
-      <label className="mt-4 flex items-center justify-between rounded-2xl bg-grey-50 px-4 py-3 text-[14px] font-medium text-grey-700">
-        조각 비율·금액 표시하기
-        <Switch checked={showPct} onChange={setShowPct} />
-      </label>
-
-      <div className="mt-4 grid grid-cols-3 gap-3 pb-4">
-        {[
-          {
-            label: "인스타 스토리",
-            icon: <Instagram size={24} className="text-white" />,
-            bg: "linear-gradient(135deg,#FEDA75,#FA7E1E,#D62976,#962FBF,#4F5BD5)",
-            msg: "카드를 캡처해서 인스타 스토리에 올려 주세요",
-          },
-          {
-            label: "카카오톡",
-            icon: <MessageCircle size={24} className="fill-[#3A1D1D] text-[#3A1D1D]" />,
-            bg: "#FEE500",
-            msg: "카드를 캡처해서 카카오톡으로 보내 주세요",
-          },
-          { label: "이미지 저장", icon: <Download size={22} className="text-grey-700" />, bg: "#F2F4F6", msg: "카드를 캡처하면 앨범에 저장돼요" },
-        ].map((s) => (
-          <button key={s.label} onClick={() => onShared(s.msg)} className="flex flex-col items-center gap-2 rounded-2xl py-2 active:bg-grey-50">
-            <span className="flex h-14 w-14 items-center justify-center rounded-full" style={{ background: s.bg }}>
-              {s.icon}
-            </span>
-            <span className="text-[13px] font-medium text-grey-700">{s.label}</span>
-          </button>
-        ))}
-      </div>
     </BottomSheet>
   );
 }
