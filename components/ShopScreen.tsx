@@ -26,6 +26,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
   const [picked, setPicked] = useState<CuratedItem | null>(null);
   const [requestOpen, setRequestOpen] = useState(false);
   const [wishOpen, setWishOpen] = useState(false);
+  const freeSlots = useFreeFeeSlots();
 
   const list = useMemo(() => CURATED_ITEMS.filter((p) => category === "전체" || p.category === category), [category]);
 
@@ -59,6 +60,13 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
             </li>
           ))}
         </ol>
+        {/* 선착순 수수료 무료 (인스타 DM 인증). 자리가 없으면 보이지 않는다 */}
+        {freeSlots > 0 && (
+          <p className="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-point-soft px-4 py-3 text-[14px] font-bold tracking-[-0.02em] text-ink">
+            <span>인스타 DM 인증하면 수수료 무료</span>
+            <span className="shrink-0 text-[13px] text-grey-700">선착순 {freeSlots}자리</span>
+          </p>
+        )}
       </section>
 
       {/* 카테고리 */}

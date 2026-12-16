@@ -7,7 +7,7 @@
 export const FREE_FEE_SLOTS = 5;
 
 /** DM을 받을 모기빙 인스타 아이디 (@ 없이). 비어 있으면 아이디와 DM 버튼 없이 안내 문구만 보여준다 */
-export const INSTAGRAM_ID: string = "";
+export const INSTAGRAM_ID: string = "mogiving.gift";
 
 /** 남은 무료 자리. 확인하지 못하면 0 (행사 안내를 숨긴다) */
 export async function fetchFreeFeeSlots(): Promise<number> {
