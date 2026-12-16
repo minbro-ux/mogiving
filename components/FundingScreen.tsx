@@ -131,18 +131,18 @@ export function FundingScreen({
               <Eyebrow>Piece Board</Eyebrow>
               <p className="mt-1 font-display text-[30px] font-black leading-none tracking-[-0.03em] text-ink">
                 {pieces.filled}
-                <span className="text-[16px] font-extrabold text-grey-400"> / {pieces.total} PIECES</span>
+                <span className="text-[16px] font-extrabold text-grey-400"> / {pieces.total}조각</span>
               </p>
             </div>
-            <span className="rounded-full bg-ink px-2.5 py-1 font-display text-[11px] font-extrabold text-white">1 PIECE = {shortWon(pieces.unit)}</span>
+            <span className="rounded-full bg-ink px-2.5 py-1 font-display text-[11px] font-extrabold text-white">1조각 {shortWon(pieces.unit)}</span>
           </div>
           <div className="mt-4">
             <PieceGrid total={pieces.total} filled={pieces.filled} />
           </div>
           <div className="mt-3.5 flex items-center justify-between text-[13px]">
-            <span className="font-semibold text-grey-600">{funding.participants.length}명이 채웠어요</span>
+            <span className="font-semibold text-grey-600">{hasStakes ? `${funding.participants.length}명이 채웠어요` : "첫 조각을 기다리고 있어요"}</span>
             <span className="font-bold text-ink">
-              {raised < funding.goal ? (isOwner ? `${won(funding.goal - raised)} 남음` : `${pieces.remaining}조각 남음`) : "100% COMPLETE ✦"}
+              {raised < funding.goal ? (isOwner ? `${won(funding.goal - raised)} 남음` : `${pieces.remaining}조각 남음`) : "다 채워졌어요 ✦"}
             </span>
           </div>
           {isOwner && (
@@ -339,7 +339,7 @@ function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pi
       <span className="rotate-6 rounded-xl bg-point px-3 py-2 text-center font-display leading-none text-on-point">
         <span className="block text-[9px] font-extrabold tracking-[0.14em] opacity-70">STATUS</span>
         <span className="mt-1 block text-[15px] font-black">
-          {phase === "under" ? "TIME UP" : phase === "done" && resolution?.kind === "voucher" ? "VOUCHER" : "COMPLETE"}
+          {phase === "under" ? "기간 종료" : phase === "done" && resolution?.kind === "voucher" ? "상품권" : "완성"}
         </span>
       </span>
     );
@@ -362,7 +362,7 @@ function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pi
       <div className="relative mt-5 overflow-hidden rounded-2xl bg-white">
         <ProductThumb product={funding.product} size="lg" className="!aspect-[5/4] !rounded-none !text-[96px]" />
         <span className="absolute bottom-3 left-3 -rotate-2 rounded-lg bg-point px-2.5 py-1 font-display text-[11px] font-black tracking-[0.06em] text-on-point ring-1 ring-ink">
-          {pieces.total} PIECES GIFT
+          {pieces.total}조각 선물
         </span>
       </div>
 
@@ -377,7 +377,7 @@ function StoryCard({ funding, pct, pieces }: { funding: Funding; pct: number; pi
         <p className="pb-1 text-right font-display text-[13px] font-extrabold leading-tight text-white/80">
           {pieces.filled}/{pieces.total}
           <br />
-          <span className="text-[10px] tracking-[0.12em] text-white/50">PIECES FILLED</span>
+          <span className="text-[11px] text-white/50">채워진 조각</span>
         </p>
       </div>
       <div className="relative mt-3 flex gap-[3px]" aria-hidden>
@@ -543,10 +543,10 @@ function StatusCard({ funding, raised, isOwner, onResolve }: { funding: Funding;
       <p className="mt-1 text-[14px] leading-relaxed text-grey-700">
         {isOwner
           ? under
-            ? `친구들이 보낸 ${won(raised)}은 그대로 남아 있어요. 남은 차액 ${won(funding.goal - raised)}을 보내 실물로 받거나, 모인 금액(수수료 제외)만큼 모바일 상품권으로 받을 수 있어요.`
+            ? `친구들이 보낸 ${won(raised)}은 그대로 남아 있어요. 남은 차액 ${won(funding.goal - raised)}을 보내 실물로 받거나, 모인 금액에서 수수료를 뺀 만큼 모바일 상품권으로 받을 수 있어요.`
             : "배송지를 입력해 접수하면 쇼핑몰 주문을 진행해 드려요."
           : under
-            ? `보내주신 선물은 기간이 끝나도 ${funding.ownerName}님께 그대로 전달돼요. ${funding.ownerName}님이 차액을 보태 실물로 받거나 모바일 상품권으로 받아요.`
+            ? `보내 주신 선물은 기간이 끝나도 사라지지 않아요. ${funding.ownerName}님이 차액을 보태 실물로 받거나 모바일 상품권으로 받아요.`
             : `${funding.ownerName}님이 배송지를 입력하면 실물 선물이 발송돼요.`}
       </p>
       {isOwner && (
@@ -572,8 +572,8 @@ function ResolutionCard({ resolution, ownerName, isOwner }: { resolution: Fundin
     return (
       <div className="rounded-[20px] border border-ink bg-point-soft p-5 text-center">
         <p className="text-4xl">🎉</p>
-        <p className="mt-2 text-[17px] font-extrabold text-ink">모두의 마음이 {ownerName}님께 선물로 전달됐어요</p>
-        <p className="mt-1 text-[14px] text-grey-600">선물 배송이 접수됐어요 · 함께해주셔서 고마워요</p>
+        <p className="mt-2 text-[17px] font-extrabold text-ink">{ownerName}님 선물의 배송이 접수됐어요</p>
+        <p className="mt-1 text-[14px] text-grey-600">같이 채워 주셔서 고마워요</p>
       </div>
     );
 
@@ -659,7 +659,7 @@ function NextRoundBanner({ round, onClick }: { round: number; onClick: () => voi
         <Plus size={22} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13px] text-white/60">친구들이 아직 더 남아있나요?</span>
+        <span className="block text-[13px] text-white/60">아직 축하 못 한 친구가 있나요?</span>
         <span className="mt-0.5 block text-[16px] font-extrabold">다음 위시리스트 만들기 · {round}탄</span>
       </span>
       <ChevronRight size={20} className="shrink-0 text-white/50" />
@@ -673,8 +673,8 @@ function VoucherCard({ voucher: v, ownerName, isOwner }: { voucher: FundingVouch
     return (
       <div className="rounded-[20px] border border-ink bg-point-soft p-5 text-center">
         <p className="text-4xl">🎁</p>
-        <p className="mt-2 text-[17px] font-extrabold text-ink">모두의 마음이 {ownerName}님께 전달됐어요</p>
-        <p className="mt-1 text-[14px] text-grey-600">모인 선물을 모바일 상품권으로 받기로 했어요 · 함께해주셔서 고마워요</p>
+        <p className="mt-2 text-[17px] font-extrabold text-ink">{ownerName}님이 상품권으로 받기로 했어요</p>
+        <p className="mt-1 text-[14px] text-grey-600">같이 채워 주셔서 고마워요</p>
       </div>
     );
   return (

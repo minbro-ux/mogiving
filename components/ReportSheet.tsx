@@ -48,7 +48,7 @@ export function ReportSheet({ open, shareId, onClose, onToast }: { open: boolean
       onClose={onClose}
       eyebrow="Report"
       title="부적절한 선물 신고하기"
-      description="강요·부적절한 모금이 확인되면 선물을 중단하고, 보낸 금액은 원래 보낸 분께 돌려드려요."
+      description="강요나 부적절한 선물 요청이 확인되면 선물을 중단하고, 보낸 금액은 원래 보낸 분께 돌려드려요."
       footer={
         <Button variant="danger" disabled={!reason || sending} onClick={send}>
           {sending ? "보내는 중…" : "신고하기"}

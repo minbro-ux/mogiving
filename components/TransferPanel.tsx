@@ -75,7 +75,7 @@ export function TransferPanel({ amount, depositCode, onToast }: { amount: number
           </CopyChip>
         </div>
         <p className="mt-3 text-[13px] font-medium leading-relaxed text-white/85">
-          송금하실 때 <b className="text-point">&lsquo;받는 분에게 표시&rsquo;</b>에 위 코드를 꼭 붙여넣어 주세요! 그래야 다른 선물과 구분되어 조각과 롤링페이퍼가 정확히 반영됩니다.
+          송금하실 때 <b className="text-point">&lsquo;받는 분에게 표시&rsquo;</b>에 위 코드를 꼭 붙여넣어 주세요. 이 코드로 누가 보냈는지 확인하고 조각에 반영해요.
         </p>
       </section>
 

@@ -2,6 +2,7 @@ import { percent } from "./format";
 import { PRODUCTS, createFunding, sumAmount } from "./mock";
 import { type ContributionSummary, participantsFromSummary, phaseFromStatus } from "./contribute";
 import { giftStatusOf } from "./giftStatus";
+import { MIN_AMOUNT } from "./policy";
 import { type FundingPurpose, isFundingPurpose } from "./purpose";
 import { linkOrigin } from "./site";
 import type { Funding, Product, ShippingAddress } from "./types";
@@ -191,8 +192,11 @@ export function recallOwnerKey(shareId: string): string | null {
   }
 }
 
-export const shareTitle = (s: SharePayload) => `${s.o}님의 선물 위시 · ${s.p.name} 공동 선물`;
-export const shareDescription = (s: SharePayload) => `커피 한 잔 값으로 선물을 보태 축하를 전해보세요. 현재 선물 완성도 ${s.r}%!`;
+export const shareTitle = (s: SharePayload) => `${s.o}님이 갖고 싶은 선물 · ${s.p.name}`;
+export const shareDescription = (s: SharePayload) => {
+  if (s.r >= 100) return "친구들이 조각을 다 채웠어요.";
+  return `${MIN_AMOUNT.toLocaleString("ko-KR")}원부터 보탤 수 있어요. ${s.r > 0 ? `지금 ${s.r}% 채워졌어요.` : "첫 조각을 채워 주세요."}`;
+};
 
 /**
  * 공유 링크로 들어온 친구 화면용 공동 선물 복원.

@@ -393,7 +393,7 @@ function HowTo() {
             ))}
             <li className="flex gap-2">
               <span className="font-display text-[11px] font-black text-ink">03</span>
-              <span>송금은 입금 확인 후 조각에 반영되고, 사용 전 7일 이내라면 전액 환불받을 수 있어요.</span>
+              <span>송금은 입금 확인 후 조각에 반영되고, 송금한 날부터 7일 안에 아직 사용되지 않은 선물이라면 전액 환불받을 수 있어요.</span>
             </li>
           </ul>
           <p className="mt-3 flex items-start gap-1.5 border-t border-ink/15 pt-3 text-[12.5px] text-grey-600">

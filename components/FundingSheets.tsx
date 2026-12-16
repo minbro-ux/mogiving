@@ -6,6 +6,7 @@ import type { DepositPrepareResult, DepositTicket } from "@/lib/deposit";
 import { shortWon, won } from "@/lib/format";
 import { pieceInfo, piecesAmount } from "@/lib/pieces";
 import { MAX_GIFT_AMOUNT, amountProblem } from "@/lib/policy";
+import { cheerPresets } from "@/lib/purpose";
 import { copyText } from "@/lib/share";
 import type { Funding } from "@/lib/types";
 import { AgeConsent } from "./AgeConsent";
@@ -17,8 +18,6 @@ import { BottomSheet, Button, PieceGrid, ProductThumb, Segmented, Spinner } from
 
 const QUICK = [5000, 10000, 30000, 50000];
 const PIECE_QUICK = [1, 2, 3, 5];
-/** 빠른 축하 문구 */
-const CHEERS = ["생일 축하해! 🎂", "늘 고마워 🖤", "행복한 하루 보내!"];
 
 type Step = "form" | "issuing" | "transfer" | "submitting" | "done";
 type Draft = { nickname: string; message: string; amount: number; pieces: number | null };
@@ -142,11 +141,11 @@ export function ParticipateSheet({
             <Clock size={30} strokeWidth={2.5} />
           </span>
           <p className="eyebrow mt-5 text-[11px] text-grey-500">Deposit Pending</p>
-          <h2 className="mt-1.5 text-[22px] font-extrabold tracking-[-0.02em] text-ink">송금 완료 신청이 접수됐어요</h2>
+          <h2 className="mt-1.5 text-[22px] font-extrabold tracking-[-0.02em] text-ink">이제 입금을 확인할게요</h2>
           <p className="mt-2 text-[14px] leading-relaxed text-grey-600">
             통장에서 입금 코드 <b className="text-ink">{ticket.depositCode}</b>로 {won(ticket.amount)} 입금을 확인하면
             <br />
-            {funding.ownerName}님의 조각과 롤링페이퍼에 최종 반영돼요.
+            {funding.ownerName}님의 조각과 롤링페이퍼에 반영돼요.
           </p>
         </div>
         <div className="mt-4 rotate-[-1deg] rounded-2xl bg-[#FFF6C9] p-4 shadow-[0_6px_16px_rgba(0,0,0,0.06)]">
@@ -227,7 +226,7 @@ export function ParticipateSheet({
         <>
           <div className="mt-4 rounded-2xl border border-line bg-canvas p-4">
             <div className="mb-3 flex items-center justify-between">
-              <span className="eyebrow text-[11px] text-ink">1 Piece = {shortWon(pieces.unit)}</span>
+              <span className="eyebrow text-[11px] text-ink">1조각 {shortWon(pieces.unit)}</span>
               <span className="text-[12px] font-semibold text-grey-500">
                 <span className="mr-1 inline-block h-2.5 w-2.5 rounded-[3px] bg-point align-middle ring-1 ring-ink/20" />
                 채워진 조각 {pieces.filled}
@@ -240,7 +239,7 @@ export function ParticipateSheet({
             <div>
               <p className="text-[13px] font-semibold text-grey-500">선물할 조각</p>
               <p className="mt-0.5 font-display text-[28px] font-black tracking-[-0.02em] text-ink">
-                {pieceCount} <span className="text-[15px] font-extrabold">PIECE{pieceCount > 1 ? "S" : ""}</span>
+                {pieceCount}<span className="text-[16px] font-extrabold">조각</span>
                 <span className="ml-2 font-sans text-[16px] font-bold text-grey-600">{won(amount)}</span>
               </p>
             </div>
@@ -312,11 +311,11 @@ export function ParticipateSheet({
         rows={3}
         maxLength={80}
         onChange={(e) => setMessage(e.target.value)}
-        placeholder="받는 분에게만 보이는 롤링페이퍼 메시지예요"
+        placeholder="받는 분에게만 보여요"
         className="w-full resize-none rounded-xl border border-line bg-[#FFFBE6] px-4 py-3 text-[16px] outline-none placeholder:text-grey-400 focus:border-ink"
       />
       <div className="mt-2 flex flex-wrap gap-2">
-        {CHEERS.map((m) => (
+        {cheerPresets(funding.purpose).map((m) => (
           <Chip key={m} on={message === m} onClick={() => setMessage(m)}>
             {m}
           </Chip>
@@ -397,7 +396,7 @@ export function ShareSheet({
   };
 
   return (
-    <BottomSheet open={open} onClose={onClose} eyebrow="Your Wishlist Is Live" title="링크만 보내면 끝!" description="링크를 받은 친구들이 한 조각씩 선물을 채워줘요.">
+    <BottomSheet open={open} onClose={onClose} eyebrow="Your Wishlist Is Live" title="이제 링크를 보내 보세요" description="링크를 받은 친구들이 한 조각씩 채워 줘요.">
       {funding && (
         <div className="mt-3 flex items-center gap-3 rounded-2xl bg-ink p-3 text-white">
           <ProductThumb product={funding.product} size="sm" className="!bg-white" />
