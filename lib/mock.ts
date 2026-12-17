@@ -26,6 +26,20 @@ const LEGACY_PRODUCTS: Product[] = [
   { id: "c14", brand: "Marshall", name: "마샬 엠버튼 2 블루투스 스피커", price: 269_000, pieceUnit: 10_000, emoji: "🔊", bg: "#EDEBE7", category: "리빙/취향", mall: "Marshall", url: "https://www.marshall.com/kr/ko/", imageUrl: "/images/curated/c14.jpg", options: ["블랙 앤 브라스", "크림"] },
   { id: "c15", brand: "Kodak / instax", name: "코닥 미니샷 / 인스탁스 즉석카메라", price: 190_000, pieceUnit: 10_000, emoji: "📸", bg: "#F2EFEA", category: "리빙/취향", mall: "브랜드 공식몰", url: "https://www.instax.co.kr/", imageUrl: "/images/curated/c15.jpg", options: ["코닥 미니샷", "인스탁스"] },
   {
+    // 2026-12-17 버건디 우드 단일 상품으로 배포했다가 같은 날 색상 옵션형 c30으로 바꿈. 그사이 만들어진 c30 링크 복원용
+    id: "c30",
+    brand: "DYSON",
+    name: "다이슨 슈퍼소닉 뉴럴 헤어드라이어와 보관 케이스 (버건디 우드)",
+    price: 599_000,
+    pieceUnit: 20_000,
+    emoji: "💨",
+    bg: "#EEF0F2",
+    category: "테크",
+    mall: "dyson.co.kr",
+    url: "https://www.dyson.co.kr/supersonic-nural-burgundy-wood",
+    imageUrl: "/images/curated/c30.jpg",
+  },
+  {
     // 2026-12-03 큐레이션에서 에어팟 5(c16·c17)로 교체. 이미 만들어진 c01 링크 복원용
     id: "c01",
     brand: "Apple",

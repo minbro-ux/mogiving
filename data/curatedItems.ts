@@ -280,11 +280,11 @@ const ITEMS: CuratedItem[] = [
     imageUrl: "/images/curated/c29.jpg",
   },
   {
-    // 2026-12-17 다이슨 공식몰(dyson.co.kr) 판매가 599,000원, 단일 구성(버건디 우드)이라 옵션 없음
-    // 선물 총액 629,000원 → 2만 원 × 32조각 (마지막 조각 9,000원)
+    // 2026-12-17 다이슨 공식몰(dyson.co.kr) 판매가. 버건디 우드 599,000원, 나머지 두 색은 할인가 439,000원 (권장소비자가 599,000원)
+    // 처음엔 버건디 우드 단일 상품(id "c30")으로 배포 → 같은 날 색상 옵션으로 묶음. 예전 "c30" 링크는 lib/mock.ts LEGACY_PRODUCTS가 복원
     id: "c30",
     brand: "DYSON",
-    name: "다이슨 슈퍼소닉 뉴럴 헤어드라이어와 보관 케이스 (버건디 우드)",
+    name: "다이슨 슈퍼소닉 뉴럴 헤어드라이어와 보관 케이스",
     price: 599_000,
     pieceUnit: 20_000,
     emoji: "💨",
@@ -293,6 +293,13 @@ const ITEMS: CuratedItem[] = [
     mall: "dyson.co.kr",
     url: "https://www.dyson.co.kr/supersonic-nural-burgundy-wood",
     imageUrl: "/images/curated/c30.jpg",
+    options: [
+      // 선물 총액 629,000원 → 2만 원 × 32조각 (마지막 조각 9,000원)
+      { id: "burgundy-wood", label: "버건디 우드", price: 599_000, imageUrl: "/images/curated/c30.jpg", purchaseUrl: "https://www.dyson.co.kr/supersonic-nural-burgundy-wood" },
+      // 선물 총액 461,000원 → 2만 원 × 24조각 (마지막 조각 1,000원)
+      { id: "ceramic-pink", label: "세라믹 핑크/로즈 골드", price: 439_000, imageUrl: "/images/curated/c30-ceramic-pink.jpg", purchaseUrl: "https://www.dyson.co.kr/supersonic-nural-ceramic-pink-with-case" },
+      { id: "blue-copper", label: "블루/코퍼", price: 439_000, imageUrl: "/images/curated/c30-blue-copper.jpg", purchaseUrl: "https://www.dyson.co.kr/supersonic-nural-straight-wavy-prussian-blue-rich-copper" },
+    ],
   },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
