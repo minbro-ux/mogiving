@@ -301,6 +301,26 @@ const ITEMS: CuratedItem[] = [
       { id: "blue-copper", label: "블루/코퍼", price: 439_000, imageUrl: "/images/curated/c30-blue-copper.jpg", purchaseUrl: "https://www.dyson.co.kr/supersonic-nural-straight-wavy-prussian-blue-rich-copper" },
     ],
   },
+  {
+    // 2026-12-17 다이슨 공식몰(dyson.co.kr) 판매가 699,000원 (권장소비자가 879,000원), 3색 동일가. 에어랩 현행 대표 모델(코안다2x, 스트레이트 앤 웨이비)
+    // 선물 총액 734,000원 → 2만 원 × 37조각 (마지막 조각 14,000원)
+    id: "c31",
+    brand: "DYSON",
+    name: "다이슨 에어랩 코안다2x 멀티 스타일러 앤 드라이어",
+    price: 699_000,
+    pieceUnit: 20_000,
+    emoji: "💨",
+    bg: "#EEF0F2",
+    category: "테크",
+    mall: "dyson.co.kr",
+    url: "https://www.dyson.co.kr/airwrap-co-anda2x-straight-wavy-burgundy-wood",
+    imageUrl: "/images/curated/c31-burgundy-wood.jpg",
+    options: [
+      { id: "burgundy-wood", label: "버건디 우드", price: 699_000, imageUrl: "/images/curated/c31-burgundy-wood.jpg", purchaseUrl: "https://www.dyson.co.kr/airwrap-co-anda2x-straight-wavy-burgundy-wood" },
+      { id: "ceramic-pink", label: "세라믹 핑크/로즈 골드", price: 699_000, imageUrl: "/images/curated/c31-ceramic-pink.jpg", purchaseUrl: "https://www.dyson.co.kr/airwrap-co-anda2x-straight-wavy-ceramic-pink-rose-gold-2026" },
+      { id: "jasper-plum", label: "재스퍼 플럼", price: 699_000, imageUrl: "/images/curated/c31-jasper-plum.jpg", purchaseUrl: "https://www.dyson.co.kr/airwrap-co-anda2x-straight-wavy-jasper-plum-2026" },
+    ],
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
