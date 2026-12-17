@@ -425,6 +425,60 @@ const ITEMS: CuratedItem[] = [
       })),
     ),
   },
+  {
+    // 2026-12-18 스톤헨지 공식몰 판매가: 40cm까지 648,000원, 41cm부터 1cm마다 +15,000원, 화이트골드 +15,000원 (35~60cm × 3색 78개 옵션과 대조, 전부 판매 중)
+    // 최고가 60cm 화이트골드 963,000원 → 선물 총액 1,011,200원 → 3만 원 × 34조각 (2만 원이면 51조각)
+    // 기본(로즈골드 35~40cm) 선물 총액 680,400원 → 3만 원 × 23조각 (마지막 조각 20,400원)
+    // 제품 단독 사진은 로즈골드 1장뿐이라 모든 옵션이 같은 사진을 쓴다
+    id: "c36",
+    brand: "STONEHENGE",
+    name: "스톤헨지 러브듀엣 14K 골드 목걸이 SA26D08U",
+    price: 648_000,
+    pieceUnit: 30_000,
+    emoji: "📿",
+    bg: "#EEF0F2",
+    category: "패션/잡화",
+    mall: "stonehenge.co.kr",
+    url: "https://stonehenge.co.kr/product/detail.html?product_no=6847",
+    imageUrl: "/images/curated/c36.jpg",
+    options: [
+      { key: "rose", label: "로즈골드", extra: 0 },
+      { key: "yellow", label: "옐로우골드", extra: 0 },
+      { key: "white", label: "화이트골드", extra: 15_000 },
+    ].flatMap((color) =>
+      Array.from({ length: 26 }, (_, i) => i + 35).map((cm) => ({
+        id: `${color.key}-${cm}`,
+        label: `${color.label} / ${cm}cm`,
+        price: 648_000 + Math.max(0, cm - 40) * 15_000 + color.extra,
+      })),
+    ),
+  },
+  {
+    // 2026-12-18 스톤헨지 공식몰 판매가: 40cm까지 618,000원, 41cm부터 1cm마다 +15,000원 (35~60cm × 2색 52개 옵션과 대조, 전부 판매 중, 화이트골드 없음)
+    // 최고가 60cm 918,000원 → 선물 총액 963,900원 → 2만 원 × 49조각
+    // 기본(35~40cm) 선물 총액 648,900원 → 2만 원 × 33조각 (마지막 조각 8,900원)
+    id: "c37",
+    brand: "STONEHENGE",
+    name: "스톤헨지 에끌라 미니 14K 골드 목걸이 SA26A07P",
+    price: 618_000,
+    pieceUnit: 20_000,
+    emoji: "📿",
+    bg: "#EEF0F2",
+    category: "패션/잡화",
+    mall: "stonehenge.co.kr",
+    url: "https://stonehenge.co.kr/product/detail.html?product_no=6585",
+    imageUrl: "/images/curated/c37.jpg",
+    options: [
+      { key: "rose", label: "로즈골드" },
+      { key: "yellow", label: "옐로우골드" },
+    ].flatMap((color) =>
+      Array.from({ length: 26 }, (_, i) => i + 35).map((cm) => ({
+        id: `${color.key}-${cm}`,
+        label: `${color.label} / ${cm}cm`,
+        price: 618_000 + Math.max(0, cm - 40) * 15_000,
+      })),
+    ),
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
