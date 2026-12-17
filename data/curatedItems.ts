@@ -342,6 +342,34 @@ const ITEMS: CuratedItem[] = [
       { id: "blue-copper", label: "블루/코퍼", price: 689_000, imageUrl: "/images/curated/c32-blue-copper.jpg", purchaseUrl: "https://www.dyson.co.kr/airwrap-id-multi-styler-dryer-straight-wavy-prussian-blue-rich-copper" },
     ],
   },
+  {
+    // 2026-12-18 스톤헨지 공식몰(cafe24 option_stock_data) 판매가: 로즈골드·옐로우골드 698,000원, 화이트골드 713,000원, 사이즈 5~25호 전 옵션 판매 중
+    // 각인(안각인 +10,000원)은 문구 입력이 필요해 '미사용' 기준. 공식몰 기준 로즈골드 11호만 일반 배송, 나머지는 주문 제작
+    // 선물 총액 732,900원(로즈·옐로우) → 2만 원 × 37조각 (마지막 조각 12,900원) / 748,700원(화이트) → 2만 원 × 38조각 (마지막 조각 8,700원)
+    // 제품 단독 사진은 로즈골드 1장뿐이라 모든 옵션이 같은 사진을 쓴다
+    id: "c33",
+    brand: "STONEHENGE",
+    name: "스톤헨지 14K 골드 반지 SA26D40U",
+    price: 698_000,
+    pieceUnit: 20_000,
+    emoji: "💍",
+    bg: "#EEF0F2",
+    category: "패션/잡화",
+    mall: "stonehenge.co.kr",
+    url: "https://stonehenge.co.kr/product/detail.html?product_no=6859&cate_no=29&display_group=1",
+    imageUrl: "/images/curated/c33.jpg",
+    options: [
+      { key: "rose", label: "로즈골드", price: 698_000 },
+      { key: "yellow", label: "옐로우골드", price: 698_000 },
+      { key: "white", label: "화이트골드", price: 713_000 },
+    ].flatMap((color) =>
+      Array.from({ length: 21 }, (_, i) => `${i + 5}`).map((size) => ({
+        id: `${color.key}-${size}`,
+        label: `${color.label} / ${size}호`,
+        price: color.price,
+      })),
+    ),
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
