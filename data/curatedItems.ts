@@ -370,6 +370,61 @@ const ITEMS: CuratedItem[] = [
       })),
     ),
   },
+  {
+    // 2026-12-18 스톤헨지 공식몰 판매가: 로즈골드·옐로우골드 498,000원, 화이트골드 513,000원, 사이즈 5~20호 전 옵션 판매 중 (옐로우골드 11호만 일반 배송)
+    // 선물 총액 522,900원 → 2만 원 × 27조각 (마지막 조각 2,900원) / 538,700원(화이트) → 2만 원 × 27조각 (마지막 조각 18,700원)
+    // 제품 단독 사진은 옐로우골드 1장뿐이라 모든 옵션이 같은 사진을 쓴다
+    id: "c34",
+    brand: "STONEHENGE",
+    name: "스톤헨지 14K 골드 반지 SA26C49U",
+    price: 498_000,
+    pieceUnit: 20_000,
+    emoji: "💍",
+    bg: "#EEF0F2",
+    category: "패션/잡화",
+    mall: "stonehenge.co.kr",
+    url: "https://stonehenge.co.kr/product/detail.html?product_no=6827",
+    imageUrl: "/images/curated/c34.jpg",
+    options: [
+      { key: "yellow", label: "옐로우골드", price: 498_000 },
+      { key: "rose", label: "로즈골드", price: 498_000 },
+      { key: "white", label: "화이트골드", price: 513_000 },
+    ].flatMap((color) =>
+      Array.from({ length: 16 }, (_, i) => `${i + 5}`).map((size) => ({
+        id: `${color.key}-${size}`,
+        label: `${color.label} / ${size}호`,
+        price: color.price,
+      })),
+    ),
+  },
+  {
+    // 2026-12-18 스톤헨지 공식몰 판매가: 로즈골드·옐로우골드 618,000원, 화이트골드 633,000원, 사이즈 5~20호 전 옵션 판매 중 (로즈골드 11호만 일반 배송)
+    // 공식몰 이름 앞의 착용 연예인 표기는 뺐다. 각인(+10,000원)은 문구 입력이 필요해 '미사용' 기준
+    // 선물 총액 648,900원 → 2만 원 × 33조각 (마지막 조각 8,900원) / 664,700원(화이트) → 2만 원 × 34조각 (마지막 조각 4,700원)
+    // 대표 사진은 모델 컷이라 추가 이미지의 제품 단독 컷(로즈골드)을 쓴다
+    id: "c35",
+    brand: "STONEHENGE",
+    name: "스톤헨지 14K 골드 반지 SA26B28U",
+    price: 618_000,
+    pieceUnit: 20_000,
+    emoji: "💍",
+    bg: "#EEF0F2",
+    category: "패션/잡화",
+    mall: "stonehenge.co.kr",
+    url: "https://stonehenge.co.kr/product/detail.html?product_no=6783",
+    imageUrl: "/images/curated/c35.jpg",
+    options: [
+      { key: "rose", label: "로즈골드", price: 618_000 },
+      { key: "yellow", label: "옐로우골드", price: 618_000 },
+      { key: "white", label: "화이트골드", price: 633_000 },
+    ].flatMap((color) =>
+      Array.from({ length: 16 }, (_, i) => `${i + 5}`).map((size) => ({
+        id: `${color.key}-${size}`,
+        label: `${color.label} / ${size}호`,
+        price: color.price,
+      })),
+    ),
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
