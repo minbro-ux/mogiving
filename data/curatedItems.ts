@@ -279,6 +279,21 @@ const ITEMS: CuratedItem[] = [
     url: "https://brand.naver.com/dji/products/13641244812",
     imageUrl: "/images/curated/c29.jpg",
   },
+  {
+    // 2026-12-17 다이슨 공식몰(dyson.co.kr) 판매가 599,000원, 단일 구성(버건디 우드)이라 옵션 없음
+    // 선물 총액 629,000원 → 2만 원 × 32조각 (마지막 조각 9,000원)
+    id: "c30",
+    brand: "DYSON",
+    name: "다이슨 슈퍼소닉 뉴럴 헤어드라이어와 보관 케이스 (버건디 우드)",
+    price: 599_000,
+    pieceUnit: 20_000,
+    emoji: "💨",
+    bg: "#EEF0F2",
+    category: "테크",
+    mall: "dyson.co.kr",
+    url: "https://www.dyson.co.kr/supersonic-nural-burgundy-wood",
+    imageUrl: "/images/curated/c30.jpg",
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
