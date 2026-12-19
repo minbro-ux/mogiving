@@ -8,6 +8,29 @@ import type { Funding, Participant, Product, ShippingAddress } from "./types";
  * 이미 만들어진 공유 링크가 같은 상품 정보(사진·옵션)로 복원되도록 조회용으로 남겨 둔다
  */
 const LEGACY_PRODUCTS: Product[] = [
+  // 2026-12-19 K2 공식몰에서 품절이거나 판매하지 않는 사이즈라 큐레이션에서 내린 옵션. 이미 만들어진 공유 링크 복원용
+  { id: "c26-110", brand: "K2", name: "K2 솔라스피어 이그니스 W/S 다운 (D/GRAYISH BEIGE / 110)", price: 465_000, pieceUnit: 10_000, emoji: "🧥", bg: "#EEF0F2", category: "패션/잡화", mall: "k-village.co.kr", url: "https://www.k-village.co.kr/goods/KMW26551JS", imageUrl: "/images/curated/c26.jpg" },
+  ...[
+    { key: "bluegray", size: "90", label: "Blue GRAY", code: "KMU26543BH" },
+    { key: "bluegray", size: "120", label: "Blue GRAY", code: "KMU26543BH" },
+    { key: "earthstone", size: "90", label: "Earth stone", code: "KMU26543JX" },
+    { key: "orange", size: "90", label: "D/Orange", code: "KMU26543O7" },
+    { key: "silver", size: "90", label: "SILVER", code: "KMU26543SV" },
+  ].map(
+    (o): Product => ({
+      id: `c27-${o.key}-${o.size}`,
+      brand: "K2",
+      name: `K2 에어로스피어 ZERO (${o.label} · ${o.size})`,
+      price: 314_000,
+      pieceUnit: 10_000,
+      emoji: "🧥",
+      bg: "#EEF0F2",
+      category: "패션/잡화",
+      mall: "k-village.co.kr",
+      url: `https://www.k-village.co.kr/goods/${o.code}`,
+      imageUrl: `/images/curated/c27-${o.key}.jpg`,
+    }),
+  ),
   // 2026-12-04 큐레이션을 에어팟 3종(c18~c20, 옵션형)으로 초기화하며 내린 15선. 이미 만들어진 공유 링크 복원용
   { id: "c16", brand: "Apple", name: "애플 에어팟 5 (USB-C 충전 케이스)", price: 199_000, pieceUnit: 10_000, emoji: "🎧", bg: "#EEF0F2", category: "테크", mall: "Apple Store", url: "https://www.apple.com/kr/shop/buy-airpods/airpods-5", imageUrl: "/images/curated/c16.jpg" },
   { id: "c17", brand: "Apple", name: "애플 에어팟 5 (무선 충전 케이스)", price: 229_000, pieceUnit: 10_000, emoji: "🎧", bg: "#EEF0F2", category: "테크", mall: "Apple Store", url: "https://www.apple.com/kr/shop/buy-airpods/airpods-5", imageUrl: "/images/curated/c17.jpg" },

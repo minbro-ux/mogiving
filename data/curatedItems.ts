@@ -193,6 +193,7 @@ const ITEMS: CuratedItem[] = [
   },
   {
     // 2026-12-13 K2 공식몰(k-village) 판매가 465,000원 (정상가 540,000원), 3색 × 사이즈 95~120 전 옵션 동일가
+    // 2026-12-19 공식몰 재고 대조: 베이지 110 품절 → 내림 (lib/mock.ts LEGACY_PRODUCTS의 c26-110). 재입고되면 soldOut에서 빼고 LEGACY에서도 지운다
     // 칩이 단일 선택이라 "색상 / 사이즈"로 묶는다. 처음 배포한 베이지 옵션 id("95"~"120")는 공유 링크 복원용이라 유지
     id: "c26",
     brand: "K2",
@@ -207,11 +208,11 @@ const ITEMS: CuratedItem[] = [
     // 메인 카드 사진은 블랙, 기본 선택 옵션(첫 옵션)은 베이지
     imageUrl: "/images/curated/c26-black.jpg",
     options: [
-      { idPrefix: "", label: "D/GRAYISH BEIGE", image: "c26.jpg", url: "https://www.k-village.co.kr/goods/KMW26551JS" },
-      { idPrefix: "charcoal-", label: "URBAN CHARCOAL", image: "c26-charcoal.jpg", url: "https://www.k-village.co.kr/goods/KMW265519C" },
-      { idPrefix: "black-", label: "BLACK", image: "c26-black.jpg", url: "https://www.k-village.co.kr/goods/KMW26551Z1" },
+      { idPrefix: "", label: "D/GRAYISH BEIGE", image: "c26.jpg", url: "https://www.k-village.co.kr/goods/KMW26551JS", soldOut: ["110"] },
+      { idPrefix: "charcoal-", label: "URBAN CHARCOAL", image: "c26-charcoal.jpg", url: "https://www.k-village.co.kr/goods/KMW265519C", soldOut: [] as string[] },
+      { idPrefix: "black-", label: "BLACK", image: "c26-black.jpg", url: "https://www.k-village.co.kr/goods/KMW26551Z1", soldOut: [] as string[] },
     ].flatMap((color) =>
-      ["95", "100", "105", "110", "115", "120"].map((size) => ({
+      ["95", "100", "105", "110", "115", "120"].filter((size) => !color.soldOut.includes(size)).map((size) => ({
         id: `${color.idPrefix}${size}`,
         label: `${color.label} / ${size}`,
         price: 465_000,
@@ -221,8 +222,8 @@ const ITEMS: CuratedItem[] = [
     ),
   },
   {
-    // 2026-12-13 K2 공식몰(k-village) 판매가 314,000원 (정상가 359,000원), 5색 × 사이즈 90~120 전 옵션 동일가
-    // 사이즈 목록은 페이지가 JS로 불러와 확인 못 함 → 요청대로 90~120
+    // 2026-12-13 K2 공식몰(k-village) 판매가 314,000원 (정상가 359,000원), 5색 전 옵션 동일가
+    // 2026-12-19 공식몰 사이즈·재고 대조: 90은 블랙에만 있고, 블루 그레이 120은 품절 → 나머지 색 90과 블루 그레이 120을 내림 (lib/mock.ts LEGACY_PRODUCTS)
     id: "c27",
     brand: "K2",
     name: "K2 에어로스피어 ZERO",
@@ -235,13 +236,13 @@ const ITEMS: CuratedItem[] = [
     url: "https://www.k-village.co.kr/goods/KMU26543BH",
     imageUrl: "/images/curated/c27-bluegray.jpg",
     options: [
-      { key: "bluegray", label: "Blue GRAY", code: "KMU26543BH" },
-      { key: "earthstone", label: "Earth stone", code: "KMU26543JX" },
-      { key: "orange", label: "D/Orange", code: "KMU26543O7" },
-      { key: "silver", label: "SILVER", code: "KMU26543SV" },
-      { key: "black", label: "Black", code: "KMU26543Z1" },
+      { key: "bluegray", label: "Blue GRAY", code: "KMU26543BH", sizes: ["95", "100", "105", "110", "115"] },
+      { key: "earthstone", label: "Earth stone", code: "KMU26543JX", sizes: ["95", "100", "105", "110", "115", "120"] },
+      { key: "orange", label: "D/Orange", code: "KMU26543O7", sizes: ["95", "100", "105", "110", "115", "120"] },
+      { key: "silver", label: "SILVER", code: "KMU26543SV", sizes: ["95", "100", "105", "110", "115", "120"] },
+      { key: "black", label: "Black", code: "KMU26543Z1", sizes: ["90", "95", "100", "105", "110", "115", "120"] },
     ].flatMap((color) =>
-      ["90", "95", "100", "105", "110", "115", "120"].map((size) => ({
+      color.sizes.map((size) => ({
         id: `${color.key}-${size}`,
         label: `${color.label} · ${size}`,
         price: 314_000,
@@ -280,7 +281,8 @@ const ITEMS: CuratedItem[] = [
     imageUrl: "/images/curated/c29.jpg",
   },
   {
-    // 2026-12-17 다이슨 공식몰(dyson.co.kr) 판매가. 버건디 우드 599,000원, 나머지 두 색은 할인가 439,000원 (권장소비자가 599,000원)
+    // 2026-12-17 다이슨 공식몰(dyson.co.kr) 판매가 599,000원, 3색 동일가 (2026-12-19 확인: 세라믹 핑크·블루/코퍼 할인가 439,000원 종료)
+    // 선물 총액 629,000원 → 2만 원 × 32조각 (마지막 조각 9,000원)
     // 처음엔 버건디 우드 단일 상품(id "c30")으로 배포 → 같은 날 색상 옵션으로 묶음. 예전 "c30" 링크는 lib/mock.ts LEGACY_PRODUCTS가 복원
     id: "c30",
     brand: "DYSON",
@@ -294,11 +296,9 @@ const ITEMS: CuratedItem[] = [
     url: "https://www.dyson.co.kr/supersonic-nural-burgundy-wood",
     imageUrl: "/images/curated/c30.jpg",
     options: [
-      // 선물 총액 629,000원 → 2만 원 × 32조각 (마지막 조각 9,000원)
       { id: "burgundy-wood", label: "버건디 우드", price: 599_000, imageUrl: "/images/curated/c30.jpg", purchaseUrl: "https://www.dyson.co.kr/supersonic-nural-burgundy-wood" },
-      // 선물 총액 461,000원 → 2만 원 × 24조각 (마지막 조각 1,000원)
-      { id: "ceramic-pink", label: "세라믹 핑크/로즈 골드", price: 439_000, imageUrl: "/images/curated/c30-ceramic-pink.jpg", purchaseUrl: "https://www.dyson.co.kr/supersonic-nural-ceramic-pink-with-case" },
-      { id: "blue-copper", label: "블루/코퍼", price: 439_000, imageUrl: "/images/curated/c30-blue-copper.jpg", purchaseUrl: "https://www.dyson.co.kr/supersonic-nural-straight-wavy-prussian-blue-rich-copper" },
+      { id: "ceramic-pink", label: "세라믹 핑크/로즈 골드", price: 599_000, imageUrl: "/images/curated/c30-ceramic-pink.jpg", purchaseUrl: "https://www.dyson.co.kr/supersonic-nural-ceramic-pink-with-case" },
+      { id: "blue-copper", label: "블루/코퍼", price: 599_000, imageUrl: "/images/curated/c30-blue-copper.jpg", purchaseUrl: "https://www.dyson.co.kr/supersonic-nural-straight-wavy-prussian-blue-rich-copper" },
     ],
   },
   {
@@ -322,11 +322,12 @@ const ITEMS: CuratedItem[] = [
     ],
   },
   {
-    // 2026-12-17 다이슨 공식몰(dyson.co.kr) 판매가 (권장소비자가 모두 699,000원). 스트레이트 앤 웨이비 구성
+    // 2026-12-17 다이슨 공식몰(dyson.co.kr) 판매가 689,000원 (권장소비자가 699,000원), 3색 동일가. 스트레이트 앤 웨이비 구성 (2026-12-19 확인: 버건디 우드 할인가 549,000원 종료)
+    // 선물 총액 723,500원 → 2만 원 × 37조각 (마지막 조각 3,500원)
     id: "c32",
     brand: "DYSON",
     name: "다이슨 에어랩 i.d. 멀티 스타일러 앤 드라이어",
-    price: 549_000,
+    price: 689_000,
     pieceUnit: 20_000,
     emoji: "💨",
     bg: "#EEF0F2",
@@ -335,9 +336,7 @@ const ITEMS: CuratedItem[] = [
     url: "https://www.dyson.co.kr/airwrap-id-multi-styler-dryer-straight-wavy-burgundy-wood",
     imageUrl: "/images/curated/c32-burgundy-wood.jpg",
     options: [
-      // 선물 총액 576,500원 → 2만 원 × 29조각 (마지막 조각 16,500원)
-      { id: "burgundy-wood", label: "버건디 우드", price: 549_000, imageUrl: "/images/curated/c32-burgundy-wood.jpg", purchaseUrl: "https://www.dyson.co.kr/airwrap-id-multi-styler-dryer-straight-wavy-burgundy-wood" },
-      // 선물 총액 723,500원 → 2만 원 × 37조각 (마지막 조각 3,500원)
+      { id: "burgundy-wood", label: "버건디 우드", price: 689_000, imageUrl: "/images/curated/c32-burgundy-wood.jpg", purchaseUrl: "https://www.dyson.co.kr/airwrap-id-multi-styler-dryer-straight-wavy-burgundy-wood" },
       { id: "ceramic-pink", label: "세라믹 핑크/로즈 골드", price: 689_000, imageUrl: "/images/curated/c32-ceramic-pink.jpg", purchaseUrl: "https://www.dyson.co.kr/airwrap-id-multi-styler-dryer-straight-wavy-ceramic-pink" },
       { id: "blue-copper", label: "블루/코퍼", price: 689_000, imageUrl: "/images/curated/c32-blue-copper.jpg", purchaseUrl: "https://www.dyson.co.kr/airwrap-id-multi-styler-dryer-straight-wavy-prussian-blue-rich-copper" },
     ],
