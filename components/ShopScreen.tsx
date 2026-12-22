@@ -185,7 +185,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
       </section>
 
       {/* 원하는 상품이 없을 때: 운영자에게 큐레이션 요청 */}
-      <section className="px-5 pt-8">
+      <section className={`px-5 ${list.length > 0 ? "pt-8" : "pt-4"}`}>
         {/* 결과 0건이면 위 빈 화면 안내에 같은 요청 버튼이 있으니 숨긴다 */}
         {list.length > 0 && (
         <button
@@ -202,7 +202,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
           <ChevronRight size={20} className="shrink-0 text-grey-400" />
         </button>
         )}
-        <button onClick={() => setWishOpen(true)} className="mx-auto mt-4 flex items-center gap-1 text-[13px] font-semibold text-grey-500 underline-offset-2 active:underline">
+        <button onClick={() => setWishOpen(true)} className={`mx-auto ${list.length > 0 ? "mt-4" : "mt-0"} flex items-center gap-1 text-[13px] font-semibold text-grey-500 underline-offset-2 active:underline`}>
           💌 친구한테 갖고 싶은 거 물어보기
         </button>
       </section>
