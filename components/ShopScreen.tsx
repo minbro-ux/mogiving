@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, Link2, MessageSquarePlus } from "lucide-react";
-import { CURATED_CATEGORIES, CURATED_ITEMS, CURATED_TAGS, type CuratedCategory, type CuratedItem, curatedPieces, curatedPriceRange, curatedProduct } from "@/data/curatedItems";
+import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, Link2, MessageSquarePlus, Search, X } from "lucide-react";
+import { CURATED_CATEGORIES, CURATED_ITEMS, type CuratedCategory, type CuratedItem, curatedPieces, curatedPriceRange, curatedProduct } from "@/data/curatedItems";
 import { createFunding } from "@/lib/mock";
 import { type ParsedLink, linkKey, parseLinkInput } from "@/lib/crawl";
 import { won } from "@/lib/format";
@@ -26,9 +26,37 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
   const [picked, setPicked] = useState<CuratedItem | null>(null);
   const [requestOpen, setRequestOpen] = useState(false);
   const [wishOpen, setWishOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [price, setPrice] = useState<PriceBand>("all");
+  const [visible, setVisible] = useState(PAGE_SIZE);
   const freeSlots = useFreeFeeSlots();
 
-  const list = useMemo(() => CURATED_ITEMS.filter((p) => category === "전체" || p.category === category), [category]);
+  const list = useMemo(() => {
+    const q = normalize(query);
+    const band = PRICE_BANDS.find((b) => b.id === price) ?? PRICE_BANDS[0];
+    return CURATED_ITEMS.filter((p) => {
+      if (category !== "전체" && p.category !== category) return false;
+      // 옵션 상품은 가장 낮은 옵션 가격(카드에 보이는 대표가) 기준
+      if (!band.match(curatedPriceRange(p).min)) return false;
+      return !q || normalize(`${p.brand} ${p.name}`).includes(q);
+    });
+  }, [category, query, price]);
+  const shown = list.slice(0, visible);
+  const remaining = list.length - shown.length;
+
+  // 카테고리·검색어·가격대가 바뀌면 다시 8개부터 보여 준다
+  const changeCategory = (c: CuratedCategory) => {
+    setCategory(c);
+    setVisible(PAGE_SIZE);
+  };
+  const changeQuery = (v: string) => {
+    setQuery(v);
+    setVisible(PAGE_SIZE);
+  };
+  const changePrice = (b: PriceBand) => {
+    setPrice(b);
+    setVisible(PAGE_SIZE);
+  };
 
   return (
     <div className="min-h-dvh bg-canvas pb-12">
@@ -69,14 +97,36 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
         )}
       </section>
 
+      {/* 검색 (브랜드·상품명 실시간 필터) */}
+      <div className="px-5 pt-5">
+        <label className="flex h-11 items-center gap-2 rounded-full border border-line bg-white pl-4 pr-1.5 transition focus-within:border-ink">
+          <Search size={16} className="shrink-0 text-grey-400" aria-hidden />
+          <input
+            value={query}
+            onChange={(e) => changeQuery(e.target.value)}
+            inputMode="search"
+            enterKeyHint="search"
+            placeholder="브랜드나 상품명으로 찾기"
+            aria-label="큐레이션 상품 검색"
+            // 16px 미만이면 iOS가 입력할 때 화면을 확대한다
+            className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-[14px] placeholder:text-grey-400"
+          />
+          {query && (
+            <button type="button" onClick={() => changeQuery("")} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-grey-100 text-grey-600 active:bg-grey-200" aria-label="검색어 지우기">
+              <X size={14} strokeWidth={2.5} />
+            </button>
+          )}
+        </label>
+      </div>
+
       {/* 카테고리 */}
-      <div className="no-scrollbar sticky top-14 z-10 mt-5 flex gap-2 overflow-x-auto bg-canvas/95 px-5 py-3 backdrop-blur">
+      <div className="no-scrollbar sticky top-14 z-10 mt-2 flex gap-2 overflow-x-auto bg-canvas/95 px-5 py-3 backdrop-blur">
         {CURATED_CATEGORIES.map((c) => {
           const on = category === c;
           return (
             <button
               key={c}
-              onClick={() => setCategory(c)}
+              onClick={() => changeCategory(c)}
               aria-pressed={on}
               className={`shrink-0 rounded-full border px-4 py-2 text-[14px] font-bold transition ${on ? "border-ink bg-point text-on-point" : "border-line bg-white text-grey-600"}`}
             >
@@ -87,16 +137,51 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
       </div>
 
       {/* 큐레이션 N선 (전체 큐레이션 개수) */}
-      <section className="px-5 pt-2">
+      <section className="px-5 pt-1">
+        {/* 가격대 필터 (카테고리·검색어와 함께 적용) */}
+        <div className="no-scrollbar -mx-5 mb-4 flex gap-1.5 overflow-x-auto px-5">
+          {PRICE_BANDS.map((b) => {
+            const on = price === b.id;
+            return (
+              <button
+                key={b.id}
+                onClick={() => changePrice(b.id)}
+                aria-pressed={on}
+                className={`h-8 shrink-0 rounded-full border px-3 text-[13px] font-semibold transition ${on ? "border-ink bg-ink text-white" : "border-line bg-white text-grey-600"}`}
+              >
+                {b.label}
+              </button>
+            );
+          })}
+        </div>
         <div className="mb-3 flex items-baseline justify-between">
           <p className="text-[17px] font-extrabold tracking-[-0.02em] text-ink">요즘 갖고 싶은 {CURATED_ITEMS.length}선</p>
           <span className="font-display text-[12px] font-extrabold text-grey-400">{String(list.length).padStart(2, "0")} ITEMS</span>
         </div>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-3">
-          {list.map((p) => (
-            <ProductCard key={p.id} item={p} onClick={() => setPicked(p)} />
-          ))}
-        </div>
+        {list.length > 0 ? (
+          <div className="grid grid-cols-2 gap-x-3 gap-y-6">
+            {shown.map((p) => (
+              <ProductCard key={p.id} item={p} onClick={() => setPicked(p)} />
+            ))}
+          </div>
+        ) : (
+          // 조건에 맞는 상품이 없으면 바로 큐레이션 요청으로 잇는다
+          <div className="flex flex-col items-center rounded-2xl border border-line bg-white px-5 py-10 text-center">
+            <p className="text-[16px] font-bold text-ink">찾는 선물이 없나요?</p>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-grey-500">조건에 맞는 상품이 아직 없어요.<br />상품 링크를 남겨 주시면 보고 올려 드려요.</p>
+            <button onClick={() => setRequestOpen(true)} className="mt-5 flex h-10 items-center gap-1.5 rounded-full bg-point px-4 text-[14px] font-bold text-on-point ring-1 ring-inset ring-ink transition active:scale-[0.98]">
+              <MessageSquarePlus size={16} /> 큐레이션 요청하기
+            </button>
+          </div>
+        )}
+        {remaining > 0 && (
+          <button
+            onClick={() => setVisible((v) => v + PAGE_SIZE)}
+            className="mt-5 flex h-12 w-full items-center justify-center gap-1 rounded-2xl border border-line bg-white text-[14px] font-bold text-ink transition active:scale-[0.99]"
+          >
+            상품 더보기 <span className="font-semibold text-grey-500">(남은 {remaining}개)</span>
+          </button>
+        )}
       </section>
 
       {/* 원하는 상품이 없을 때: 운영자에게 큐레이션 요청 */}
@@ -266,30 +351,49 @@ export function NextWishSheet({
 
 /* ------------------------- 큐레이션 카드 & 원클릭 생성 시트 ------------------------- */
 
-/** 큐레이션 카드: 상품당 한 장. 옵션 가격이 서로 다르면 가장 낮은 가격에 "~"를 붙인다 */
+/** 처음·더보기마다 보여 줄 카드 수 */
+const PAGE_SIZE = 8;
+
+type PriceBand = "all" | "under10" | "10to20" | "over20";
+/** 가격대 칩. 옵션 상품은 가장 낮은 옵션 가격 기준 */
+const PRICE_BANDS: { id: PriceBand; label: string; match: (price: number) => boolean }[] = [
+  { id: "all", label: "전체", match: () => true },
+  { id: "under10", label: "10만 원 이하", match: (p) => p <= 100_000 },
+  { id: "10to20", label: "10~20만 원", match: (p) => p > 100_000 && p <= 200_000 },
+  { id: "over20", label: "20만 원+", match: (p) => p > 200_000 },
+];
+
+/** 검색 비교용: 대소문자·띄어쓰기 무시 ("airpods", "에어 팟"도 찾게) */
+const normalize = (v: string) => v.toLowerCase().replace(/\s+/g, "");
+
+/** 카드 사진 배경 (편집숍 톤으로 모든 카드 통일) */
+const CARD_BG = "#F2F1ED";
+
+/**
+ * 큐레이션 카드: 상품당 한 장. 사진 위에는 아무것도 얹지 않고, 아래 텍스트는 3줄(브랜드 · 상품명 · 가격/조각 수)로 고정해 카드 높이를 맞춘다.
+ * 옵션 가격이 서로 다르면 가장 낮은 가격에 "~"를 붙인다
+ */
 function ProductCard({ item, onClick }: { item: CuratedItem; onClick: () => void }) {
-  const tag = CURATED_TAGS[item.id];
   const { min, varies } = curatedPriceRange(item);
   // 가장 싼 옵션의 조각 수 (옵션마다 단가가 다를 수 있어 옵션이 반영된 상품으로 계산)
   const cheapest = item.options?.length ? item.options.reduce((a, b) => (b.price < a.price ? b : a)) : undefined;
   const { total } = curatedPieces(min, curatedProduct(item, cheapest?.id).pieceUnit ?? item.pieceUnit);
   const cardProduct = curatedProduct(item, item.options?.find((o) => o.imageUrl === item.imageUrl)?.id);
   return (
-    <button onClick={onClick} className="overflow-hidden rounded-2xl border border-line bg-white text-left transition active:scale-[0.98]">
-      <div className="relative">
-        {/* 카드는 상품 imageUrl과 같은 사진의 옵션으로 보여 준다 (기본 선택 옵션과 다른 색을 대표 사진으로 쓰고, 대체 텍스트도 그 옵션 이름으로) */}
-        <ProductThumb product={cardProduct} size="lg" className="!aspect-square !rounded-none !text-[64px]" imgClassName="p-6" />
-        {tag && <span className="absolute left-2.5 top-2.5 -rotate-3 rounded-md bg-point px-1.5 py-[2px] font-display text-[10px] font-black tracking-[0.06em] text-on-point">{tag}</span>}
-        <span className="absolute bottom-2.5 left-2.5 rounded-full bg-ink px-2 py-[3px] font-display text-[10px] font-extrabold tracking-[0.04em] text-white">
-          {total}조각{varies && "~"}
-        </span>
-      </div>
-      <div className="px-3 pb-3.5 pt-2.5">
-        <p className="truncate font-display text-[10px] font-extrabold uppercase tracking-[0.1em] text-grey-500">{item.brand}</p>
-        <p className="mt-1 line-clamp-2 min-h-[36px] text-[13px] font-semibold leading-snug text-ink">{item.name}</p>
-        <p className="mt-1.5 font-display text-[17px] font-black tracking-[-0.02em] text-ink">
-          {won(min)}
-          {varies && "~"}
+    <button onClick={onClick} className="group flex min-w-0 flex-col text-left transition active:scale-[0.98]">
+      {/* 카드는 상품 imageUrl과 같은 사진의 옵션으로 보여 준다 (기본 선택 옵션과 다른 색을 대표 사진으로 쓰고, 대체 텍스트도 그 옵션 이름으로) */}
+      <ProductThumb product={{ ...cardProduct, bg: CARD_BG }} size="lg" className="!rounded-xl !text-[64px]" imgClassName="p-6" />
+      <div className="mt-2.5 min-w-0 px-0.5">
+        <p className="truncate text-xs leading-4 text-[#8E8E93]">{item.brand}</p>
+        <p className="mt-0.5 truncate text-sm font-semibold leading-5 text-[#111111]">{item.name}</p>
+        <p className="mt-1 flex items-center justify-between gap-2 leading-5">
+          <span className="truncate text-sm font-bold tracking-[-0.01em] text-[#111111]">
+            {won(min)}
+            {varies && "~"}
+          </span>
+          <span className="shrink-0 text-xs text-[#8E8E93]">
+            {total}조각{varies && "~"}
+          </span>
         </p>
       </div>
     </button>
