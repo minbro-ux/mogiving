@@ -155,7 +155,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
           })}
         </div>
         <div className="mb-3 flex items-baseline justify-between">
-          <p className="text-[17px] font-extrabold tracking-[-0.02em] text-ink">요즘 갖고 싶은 {CURATED_ITEMS.length}선</p>
+          <p className="text-[17px] font-extrabold tracking-[-0.02em] text-ink">요즘 갖고 싶은 선물</p>
           <span className="font-display text-[12px] font-extrabold text-grey-400">{String(list.length).padStart(2, "0")} ITEMS</span>
         </div>
         {list.length > 0 ? (
@@ -186,6 +186,8 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
 
       {/* 원하는 상품이 없을 때: 운영자에게 큐레이션 요청 */}
       <section className="px-5 pt-8">
+        {/* 결과 0건이면 위 빈 화면 안내에 같은 요청 버튼이 있으니 숨긴다 */}
+        {list.length > 0 && (
         <button
           onClick={() => setRequestOpen(true)}
           className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-grey-400 bg-white px-4 py-4 text-left transition active:scale-[0.99]"
@@ -199,6 +201,7 @@ export function ShopScreen({ onCreate, onBack, onToast }: { onCreate: (f: Fundin
           </span>
           <ChevronRight size={20} className="shrink-0 text-grey-400" />
         </button>
+        )}
         <button onClick={() => setWishOpen(true)} className="mx-auto mt-4 flex items-center gap-1 text-[13px] font-semibold text-grey-500 underline-offset-2 active:underline">
           💌 친구한테 갖고 싶은 거 물어보기
         </button>
