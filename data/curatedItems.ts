@@ -478,6 +478,21 @@ const ITEMS: CuratedItem[] = [
       })),
     ),
   },
+  {
+    // 2026-12-24 마뗑킴 공식몰 판매가 78,000원 (할인 없음, 판매 중). 색상 블랙·사이즈 FREE 하나뿐이라 옵션 없음
+    // 선물 총액 81,900원 → 1만 원 × 9조각 (마지막 조각 1,900원)
+    id: "c38",
+    brand: "MATIN KIM",
+    name: "마뗑킴 ENVELOPE FLAP WALLET IN BLACK",
+    price: 78_000,
+    pieceUnit: 10_000,
+    emoji: "👛",
+    bg: "#EEF0F2",
+    category: "패션/잡화",
+    mall: "matinkim.com",
+    url: "https://matinkim.com/product/detail.html?product_no=9917&cate_no=167&display_group=1",
+    imageUrl: "/images/curated/c38.jpg",
+  },
   // @curation-bot:insert-above — 텔레그램 승인 리스너(scripts/telegram-curation-bot.mjs)가 새 상품을 이 줄 위에 넣는다. 지우거나 옮기지 말 것
 ];
 
