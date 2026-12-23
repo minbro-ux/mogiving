@@ -134,10 +134,17 @@ export function isSharePayload(v: unknown): v is SharePayload {
 }
 
 /**
- * 공유 미리보기(OG)에 쓸 상품 사진. 링크에 담긴 공개 주소가 우선이고, 큐레이션 상품은 사이트 안 사진(/images/curated/…)을
- * 상품 id로 찾는다 (페이로드에는 사이트 안 경로가 담기지 않는다). 둘 다 없으면 undefined → 기본 썸네일
+ * 공유 미리보기(OG)에 쓸 상품 사진. 링크에 담긴 공개 주소가 우선이고, 큐레이션 상품의 사이트 안 사진(/images/…)은
+ * 상품 id로 찾아 가로형(1200x630)으로 맞춘 /api/og/[id]를 쓴다 (정사각 사진을 그대로 주면 메신저가 위아래를 자른다).
+ * v는 사진 파일 이름: 사진을 새 파일로 바꾸면 메신저가 저장해 둔 예전 그림 대신 새로 받는다. 사진이 없으면 undefined → 기본 썸네일
  */
-export const shareImage = (s: SharePayload): string | undefined => s.p.img ?? PRODUCTS.find((p) => p.id === s.p.id)?.imageUrl;
+export function shareImage(s: SharePayload): { url: string; width?: number; height?: number } | undefined {
+  if (s.p.img) return { url: s.p.img };
+  const url = PRODUCTS.find((p) => p.id === s.p.id)?.imageUrl;
+  if (!url?.startsWith("/images/")) return url ? { url } : undefined;
+  const v = url.slice(url.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
+  return { url: `/api/og/${encodeURIComponent(s.p.id)}?v=${encodeURIComponent(v)}`, width: 1200, height: 630 };
+}
 
 export function decodeShareToken(token: string): SharePayload | null {
   try {

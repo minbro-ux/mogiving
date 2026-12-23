@@ -38,8 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = shareTitle(s);
   const description = shareDescription(s);
   // 상품 이미지가 없으면 모기빙 기본 썸네일 (1200x630)
-  const img = shareImage(s);
-  const image = img ? { url: img, alt: s.p.name } : { url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: s.p.name };
+  const image = { ...(shareImage(s) ?? { url: DEFAULT_OG_IMAGE, width: 1200, height: 630 }), alt: s.p.name };
   return {
     title,
     description,
