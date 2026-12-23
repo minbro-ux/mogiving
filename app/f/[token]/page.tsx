@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { App } from "@/components/App";
-import { type SharePayload, decodeShareToken, fundingFromShare, shareDescription, shareTitle } from "@/lib/share";
+import { type SharePayload, decodeShareToken, fundingFromShare, shareDescription, shareImage, shareTitle } from "@/lib/share";
 import type { ContributionSummary } from "@/lib/contributionStore";
 import { getFundingSummary } from "@/lib/paymentStore";
 import { SHORT_ID_RE, getShare } from "@/lib/shareStore";
@@ -38,7 +38,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = shareTitle(s);
   const description = shareDescription(s);
   // 상품 이미지가 없으면 모기빙 기본 썸네일 (1200x630)
-  const image = s.p.img ? { url: s.p.img, alt: s.p.name } : { url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: s.p.name };
+  const img = shareImage(s);
+  const image = img ? { url: img, alt: s.p.name } : { url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: s.p.name };
   return {
     title,
     description,

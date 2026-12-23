@@ -133,6 +133,12 @@ export function isSharePayload(v: unknown): v is SharePayload {
   );
 }
 
+/**
+ * 공유 미리보기(OG)에 쓸 상품 사진. 링크에 담긴 공개 주소가 우선이고, 큐레이션 상품은 사이트 안 사진(/images/curated/…)을
+ * 상품 id로 찾는다 (페이로드에는 사이트 안 경로가 담기지 않는다). 둘 다 없으면 undefined → 기본 썸네일
+ */
+export const shareImage = (s: SharePayload): string | undefined => s.p.img ?? PRODUCTS.find((p) => p.id === s.p.id)?.imageUrl;
+
 export function decodeShareToken(token: string): SharePayload | null {
   try {
     const v: unknown = JSON.parse(fromBase64Url(decodeURIComponent(token)));
